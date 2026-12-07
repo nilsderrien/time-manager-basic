@@ -1,0 +1,6 @@
+{
+  "biome.lsp.bin": {
+    "win32-x64": "./frontend/node_modules/@biomejs/cli-win32-x64/biome.exe",
+    "linux-x64": "./frontend/node_modules/@biomejs/cli-linux-x64/biome"
+  }
+}
