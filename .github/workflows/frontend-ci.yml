@@ -19,10 +19,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install frontend dependencies
         working-directory: frontend
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
         run: |
           echo "::group::npm ci (frontend)"
           npm ci
@@ -47,10 +49,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install frontend dependencies
         working-directory: frontend
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
         run: |
           echo "::group::npm ci (frontend build)"
           npm ci
@@ -62,3 +66,24 @@ jobs:
           echo "::group::npm run build (frontend)"
           npm run build
           echo "::endgroup::"
+
+      - name: Run Pa11y accessibility checks
+        working-directory: frontend
+        env:
+          PUPPETEER_EXECUTABLE_PATH: /usr/bin/google-chrome
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/frontend-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then
+              npm run test:a11y
+              exit
+            fi
+            sleep 1
+          done
+
+          cat /tmp/frontend-preview.log
+          echo "Frontend preview server did not become ready in time."
+          exit 1
