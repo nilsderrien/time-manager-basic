@@ -2,9 +2,9 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER:-timemanager}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-timemanager_demo}
+      POSTGRES_DB: ${DB_NAME:-timemanager}
     volumes:
       - dbdata:/var/lib/postgresql/data
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -21,20 +21,22 @@ services:
       context: .
       dockerfile: backend/Dockerfile
       target: dev
-    env_file: .env
+    env_file:
+      - path: .env
+        required: false
     environment:
       DB_HOST: db
       DB_PORT: 5432
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: ${DB_NAME}
-      NODE_ENV: ${NODE_ENV}
+      DB_USER: ${DB_USER:-timemanager}
+      DB_PASSWORD: ${DB_PASSWORD:-timemanager_demo}
+      DB_NAME: ${DB_NAME:-timemanager}
+      NODE_ENV: ${NODE_ENV:-development}
       SEED_FILE_PATH: /app/database/populate.sql
-      JWT_SECRET: ${JWT_SECRET}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
-      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID}
-      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET}
-      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID}
+      JWT_SECRET: ${JWT_SECRET:-demo_jwt_secret_a_changer}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-demo_refresh_secret_a_changer}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
     volumes:
       - ./backend/src:/app/backend/src
       - ./backend/tsconfig.json:/app/backend/tsconfig.json
@@ -54,7 +56,7 @@ services:
       dockerfile: frontend/Dockerfile
       target: dev
     environment:
-      API_URL: ${API_URL}
+      API_URL: ${API_URL:-http://backend:3000}
     volumes:
       - ./frontend/src:/app/frontend/src
       - ./frontend/index.html:/app/frontend/index.html
