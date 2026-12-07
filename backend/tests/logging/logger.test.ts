@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { Writable } from "node:stream";
 import type { AddressInfo } from "node:net";
+import { Writable } from "node:stream";
 import { describe, it } from "node:test";
 import { createApp } from "../../src/app.js";
 import { createLogger } from "../../src/config/logger.js";
