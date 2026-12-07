@@ -29,6 +29,7 @@
 		"@time-manager/contracts": "*",
 		"dotenv": "^18.0.6",
 		"express": "^5.2.1",
+		"jsonwebtoken": "^9.0.2",
 		"pg": "^8.23.1",
 		"swagger-jsdoc": "^6.3.0",
 		"swagger-ui-express": "^5.0.1",
@@ -37,6 +38,7 @@
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.15",
 		"@types/express": "^5.0.6",
+		"@types/jsonwebtoken": "^9.0.10",
 		"@types/node": "^26.6.4",
 		"@types/pg": "^8.23.1",
 		"@types/swagger-jsdoc": "^6.0.4",
