@@ -27,9 +27,10 @@ export async function seedDevelopmentDatabase(): Promise<void> {
 
 		const seedSql = await readFile(seedFilePath, "utf8");
 		await client.query(seedSql);
-		await client.query("UPDATE users SET password = $1 WHERE password IS NULL", [
-			await hashPassword("Password123!"),
-		]);
+		await client.query(
+			"UPDATE users SET password = $1 WHERE password IS NULL",
+			[await hashPassword("Password123!")],
+		);
 		await client.query("COMMIT");
 		console.info("Development database populated");
 	} catch (error) {

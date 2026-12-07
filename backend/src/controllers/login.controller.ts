@@ -55,7 +55,7 @@ loginController.post(
 				password,
 				user?.password ?? DUMMY_HASH,
 			);
-			if (!user || !user.password || !valid) {
+			if (!user?.password || !valid) {
 				throw new AppError(
 					"Email ou mot de passe incorrect",
 					401,
