@@ -9,7 +9,7 @@ Ce dossier contient les workflows déclenchés par des événements GitHub et le
 Les workflows suivants sont réutilisables (`workflow_call`) et sont normalement lancés par `ci.yml` :
 
 - [`backend-ci.yml`](backend-ci.yml) vérifie le backend avec le typecheck et Biome, exécute les tests avec PostgreSQL 16 et produit un rapport de couverture LCOV. Le script `backend/scripts/report-coverage.js` écrit le résumé GitHub; sous 80 %, il émet un avertissement sans faire échouer les tests. Le rapport LCOV est téléversé comme artefact. Un job distinct construit le backend.
-- [`frontend-ci.yml`](frontend-ci.yml) exécute Biome sur le frontend et construit l'application avec Node.js 22.
+- [`frontend-ci.yml`](frontend-ci.yml) exécute Biome, construit l'application avec Node.js 22 et lance Pa11y CI sur le frontend servi. Les URLs auditées sont définies dans [`frontend/.pa11yci.json`](../../frontend/.pa11yci.json).
 - [`dependency-audit.yml`](dependency-audit.yml) lance `npm audit --omit=dev --audit-level=high` pour les dépendances de production du backend et du frontend.
 - [`docker-build.yml`](docker-build.yml) construit les images backend et frontend avec Buildx et le cache GitHub Actions. Les images ne sont pas publiées.
 
