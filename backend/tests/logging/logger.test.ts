@@ -2,8 +2,12 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { Writable } from "node:stream";
 import { describe, it } from "node:test";
+import jwt from "jsonwebtoken";
 import { createApp } from "../../src/app.js";
 import { createLogger } from "../../src/config/logger.js";
+
+process.env.JWT_SECRET = "test-secret";
+const adminToken = jwt.sign({ sub: "1", role: "admin" }, "test-secret");
 
 describe("structured logging", () => {
 	it("logs HTTP requests without query strings or sensitive values", async () => {
@@ -33,7 +37,10 @@ describe("structured logging", () => {
 				`http://127.0.0.1:${port}/api/users`,
 				{
 					method: "POST",
-					headers: { "Content-Type": "application/json" },
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${adminToken}`,
+					},
 					body: JSON.stringify({
 						first_name: "Ada",
 						last_name: "Lovelace",
