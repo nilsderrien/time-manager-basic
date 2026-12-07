@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { hashPassword } from "../security/password.js";
+import { logger } from "../config/logger.js";
 import { pool } from "./pool.js";
 
 const seedFilePath =
@@ -32,7 +33,7 @@ export async function seedDevelopmentDatabase(): Promise<void> {
 			[await hashPassword("Password123!")],
 		);
 		await client.query("COMMIT");
-		console.info("Development database populated");
+		logger.info("Development database populated");
 	} catch (error) {
 		await client.query("ROLLBACK");
 		throw new Error(

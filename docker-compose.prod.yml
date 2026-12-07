@@ -32,6 +32,7 @@ services:
       DB_USER: ${DB_USER:-timemanager}
       DB_PASSWORD: ${DB_PASSWORD:-timemanager_demo}
       DB_NAME: ${DB_NAME:-timemanager}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
       JWT_SECRET: ${JWT_SECRET:-demo_jwt_secret_a_changer}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-demo_refresh_secret_a_changer}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
