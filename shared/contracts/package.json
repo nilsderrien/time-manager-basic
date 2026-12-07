@@ -17,6 +17,10 @@
     "./users": {
       "types": "./dist/users.schema.d.ts",
       "import": "./dist/users.schema.js"
+    },
+    "./database": {
+      "types": "./dist/database.schema.d.ts",
+      "import": "./dist/database.schema.js"
     }
   },
   "scripts": {

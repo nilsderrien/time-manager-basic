@@ -11,13 +11,34 @@ export const UserSummarySchema = z.object({
 
 export const UserListSchema = z.array(UserSummarySchema);
 
-export const CreateUserSchema = z.object({
+const userFields = {
   first_name: z.string().trim().min(1).max(100),
   last_name: z.string().trim().min(1).max(100),
   email: z.email().max(255),
-  phone_number: z.string().max(20).nullable().optional(),
-  role: UserRoleSchema.optional(),
+  phone_number: z.string().max(20).nullable(),
+  role: UserRoleSchema,
+  profile_picture: z.string().max(255).nullable(),
   contract_start_date: z.iso.date(),
+  contract_end_date: z.iso.date().nullable(),
+  team_id: z.number().int().positive().nullable(),
+};
+
+export const UserSchema = z.object({
+  id: z.number().int().positive(),
+  ...userFields,
+  is_active: z.boolean(),
+  created_at: z.iso.datetime(),
+  updated_at: z.iso.datetime(),
+});
+
+export const CreateUserSchema = z.object({
+  first_name: userFields.first_name,
+  last_name: userFields.last_name,
+  email: userFields.email,
+  role: UserRoleSchema.optional(),
+  phone_number: z.string().max(20).nullable().optional(),
+  profile_picture: z.string().max(255).nullable().optional(),
+  contract_start_date: userFields.contract_start_date,
   contract_end_date: z.iso.date().nullable().optional(),
   team_id: z.number().int().positive().nullable().optional(),
 });
