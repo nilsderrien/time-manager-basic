@@ -1,5 +1,7 @@
 import express from "express";
+import type { Logger } from "pino";
 import swaggerUi from "swagger-ui-express";
+import { logger } from "./config/logger.js";
 import { swaggerSpec } from "./config/swagger.js";
 import { healthController } from "./controllers/health.controller.js";
 import { loginController } from "./controllers/login.controller.js";
@@ -7,13 +9,18 @@ import { usersController } from "./controllers/users.controller.js";
 import { checkDatabase } from "./db/pool.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { notFound } from "./middlewares/not-found.js";
+import { createRequestLogger } from "./middlewares/request-logger.js";
 
 type DatabaseCheck = () => Promise<void>;
 
-export function createApp(databaseCheck: DatabaseCheck = checkDatabase) {
+export function createApp(
+	databaseCheck: DatabaseCheck = checkDatabase,
+	appLogger: Logger = logger,
+) {
 	const app = express();
 
 	app.disable("x-powered-by");
+	app.use(createRequestLogger(appLogger));
 	app.use(express.json({ limit: "1mb" }));
 
 	// CORS middleware
@@ -34,12 +41,15 @@ export function createApp(databaseCheck: DatabaseCheck = checkDatabase) {
 	});
 
 	app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-	app.get("/api/health/db", async (_request, response) => {
+	app.get("/api/health/db", async (request, response) => {
 		try {
 			await databaseCheck();
 			response.json({ status: "ok", database: "up" });
 		} catch (error) {
-			console.error("Database health check failed", error);
+			appLogger.error(
+				{ err: error, requestId: request.id },
+				"Database health check failed",
+			);
 			response.status(503).json({ status: "error", database: "down" });
 		}
 	});

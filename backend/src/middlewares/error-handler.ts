@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler } from "express";
+import { logger } from "../config/logger.js";
 import { AppError } from "../errors/app-error.js";
 
 function isInvalidJsonError(error: unknown): boolean {
@@ -12,11 +13,21 @@ function isInvalidJsonError(error: unknown): boolean {
 
 export const errorHandler: ErrorRequestHandler = (
 	error,
-	_request,
+	request,
 	response,
 	next,
 ) => {
+	const requestContext = {
+		requestId: request.id,
+		method: request.method,
+		path: request.path,
+	};
+
 	if (response.headersSent) {
+		logger.error(
+			{ err: error, ...requestContext },
+			"Request failed after response headers were sent",
+		);
 		next(error);
 		return;
 	}
@@ -32,6 +43,13 @@ export const errorHandler: ErrorRequestHandler = (
 	}
 
 	if (error instanceof AppError) {
+		if (error.statusCode >= 500) {
+			logger.error(
+				{ err: error, code: error.code, ...requestContext },
+				"Request failed",
+			);
+		}
+
 		const errorResponse = {
 			code: error.code,
 			message: error.message,
@@ -42,7 +60,7 @@ export const errorHandler: ErrorRequestHandler = (
 		return;
 	}
 
-	console.error(error);
+	logger.error({ err: error, ...requestContext }, "Unhandled request error");
 	response.status(500).json({
 		error: {
 			code: "INTERNAL_ERROR",

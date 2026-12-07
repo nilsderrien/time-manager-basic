@@ -6,9 +6,17 @@
     "frontend",
     "shared/contracts"
   ],
+  "dependencies": {
+    "swagger-jsdoc": "^6.3.0"
+  },
   "scripts": {
     "build:contracts": "npm run build --workspace @time-manager/contracts",
     "build": "npm run build:contracts && npm run build --workspace time-manager-backend && npm run build --workspace time-manager-frontend",
     "test": "npm test --workspace time-manager-backend"
+  },
+  "overrides": {
+    "swagger-jsdoc": {
+      "glob": "14.0.6"
+    }
   }
 }
