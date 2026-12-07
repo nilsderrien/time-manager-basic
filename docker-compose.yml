@@ -29,6 +29,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
       NODE_ENV: ${NODE_ENV}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
       SEED_FILE_PATH: /app/database/populate.sql
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}

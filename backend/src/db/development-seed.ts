@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { logger } from "../config/logger.js";
 import { pool } from "./pool.js";
 
 const seedFilePath =
@@ -27,7 +28,7 @@ export async function seedDevelopmentDatabase(): Promise<void> {
 		const seedSql = await readFile(seedFilePath, "utf8");
 		await client.query(seedSql);
 		await client.query("COMMIT");
-		console.info("Development database populated");
+		logger.info("Development database populated");
 	} catch (error) {
 		await client.query("ROLLBACK");
 		throw new Error(
