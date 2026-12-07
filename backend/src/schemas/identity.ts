@@ -1,0 +1,37 @@
+import { z } from "zod";
+
+const idSchema = z.number().int().positive();
+const timestampSchema = z.iso.datetime();
+
+export const refreshTokenSchema = z.object({
+	id: idSchema,
+	user_id: idSchema,
+	token_hash: z.string().min(1).max(255),
+	expires_at: timestampSchema,
+	revoked_at: timestampSchema.nullable(),
+	created_at: timestampSchema,
+});
+
+export const passwordResetTokenSchema = z.object({
+	id: idSchema,
+	user_id: idSchema,
+	token_hash: z.string().min(1).max(255),
+	purpose: z.enum(["reset", "invitation"]),
+	expires_at: timestampSchema,
+	used_at: timestampSchema.nullable(),
+	revoked_at: timestampSchema.nullable(),
+	failed_attempts: z.number().int().nonnegative(),
+	created_at: timestampSchema,
+});
+
+export const oauthAccountSchema = z.object({
+	id: idSchema,
+	user_id: idSchema,
+	provider: z.string().min(1).max(50),
+	provider_user_id: z.string().min(1).max(255),
+	created_at: timestampSchema,
+});
+
+export type RefreshToken = z.infer<typeof refreshTokenSchema>;
+export type PasswordResetToken = z.infer<typeof passwordResetTokenSchema>;
+export type OAuthAccount = z.infer<typeof oauthAccountSchema>;
