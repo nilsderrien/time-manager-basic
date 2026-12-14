@@ -14,6 +14,7 @@ export const LateJustificationSchema = z.object({
   manager_comment: z.string().nullable(),
   reviewed_at: timestampSchema.nullable(),
   created_at: timestampSchema,
+  updated_at: timestampSchema,
 });
 
 export type LateJustification = z.infer<typeof LateJustificationSchema>;

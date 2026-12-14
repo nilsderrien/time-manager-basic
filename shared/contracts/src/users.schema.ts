@@ -27,6 +27,8 @@ export const UserSchema = z.object({
   id: z.number().int().positive(),
   ...userFields,
   is_active: z.boolean(),
+  // True while the user must replace a temporary password (KAN-39).
+  must_change_password: z.boolean(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 });
@@ -45,4 +47,5 @@ export const CreateUserSchema = z.object({
 
 export type UserRole = z.infer<typeof UserRoleSchema>;
 export type UserSummary = z.infer<typeof UserSummarySchema>;
+export type User = z.infer<typeof UserSchema>;
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;

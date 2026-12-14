@@ -30,3 +30,27 @@ export interface UserSummary {
 	last_name: string;
 	role: UserRole;
 }
+
+/**
+ * A user account as stored, without the password hash (the repositories
+ * never load it outside authentication). Timestamps are Date objects; the
+ * output DTO mappers turn them into ISO strings.
+ */
+export interface UserRecord {
+	id: number;
+	first_name: string;
+	last_name: string;
+	email: string;
+	phone_number: string | null;
+	role: UserRole;
+	profile_picture: string | null;
+	/** ISO date (YYYY-MM-DD). */
+	contract_start_date: string;
+	/** ISO date (YYYY-MM-DD), null for an open-ended contract. */
+	contract_end_date: string | null;
+	team_id: number | null;
+	is_active: boolean;
+	must_change_password: boolean;
+	created_at: Date;
+	updated_at: Date;
+}
