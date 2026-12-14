@@ -73,13 +73,29 @@ tous avec le mot de passe `Password123!`.
 
 ## Tests avec une base
 
-Les tests d'intégration (`tests/db/*`, `tests/auth/login.test.ts`) sont
-ignorés sans `DB_HOST`. Pour les lancer sur une base jetable :
+Deux familles de tests utilisent PostgreSQL, toutes ignorées sans `DB_HOST`
+(le `npm test` sans base reste vert) :
+
+- les tests en transaction annulée (`tests/db/models.test.ts`,
+  `database-errors.test.ts`, `audit-log.test.ts`...) : ils ne laissent aucune
+  donnée et demandent seulement `DB_HOST` ;
+- les suites qui utilisent `useTestDatabase()` (`tests/helpers/database.ts`,
+  par exemple `tests/auth/login.test.ts`) : elles appliquent les migrations
+  avant la suite puis **vident toutes les tables avant chaque test**
+  (`TRUNCATE ... RESTART IDENTITY CASCADE`). Elles exigent en plus
+  `NODE_ENV=test` et ne doivent tourner que sur une base dédiée aux tests.
+
+Les fichiers de test s'exécutent un par un (`--test-concurrency=1`). Les
+helpers `tests/helpers/` créent des utilisateurs par rôle (`loginAs`,
+`loginAllRoles`) et renvoient des clients authentifiés (`client.get(...)`,
+`client.patch(...)` avec `Authorization: Bearer`).
+
+Pour lancer tous les tests sur une base jetable :
 
 ```bash
 docker run -d --name tm-pg-test -e POSTGRES_USER=tm -e POSTGRES_PASSWORD=tm -e POSTGRES_DB=tm -p 55432:5432 postgres:16-alpine
 cd backend
-export DB_HOST=localhost DB_PORT=55432 DB_USER=tm DB_PASSWORD=tm DB_NAME=tm
+export DB_HOST=localhost DB_PORT=55432 DB_USER=tm DB_PASSWORD=tm DB_NAME=tm NODE_ENV=test
 npm run db:migrate && npm test
 docker rm -f tm-pg-test
 ```
