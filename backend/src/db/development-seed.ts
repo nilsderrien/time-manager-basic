@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { hashPassword } from "../security/password.js";
 import { logger } from "../config/logger.js";
+import { hashPassword } from "../security/password.js";
 import { pool } from "./pool.js";
 
 const seedFilePath =
