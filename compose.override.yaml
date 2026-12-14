@@ -16,6 +16,10 @@ services:
       # migrations (see backend/Dockerfile, stage "dev").
       NODE_ENV: development
       LOG_LEVEL: ${LOG_LEVEL:-debug}
+      # File events do not cross bind mounts on Docker Desktop for Windows
+      # (WSL2), so `tsx watch` (chokidar) polls the sources instead. The
+      # frontend does the same through `watch.usePolling` in vite.config.js.
+      CHOKIDAR_USEPOLLING: "true"
     volumes:
       # Sources and configs mounted over the image copies: `tsx watch`
       # restarts the API on every change.
