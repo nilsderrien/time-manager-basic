@@ -18,7 +18,7 @@ import {
 	oauthAccountSchema,
 	passwordResetTokenSchema,
 	refreshTokenSchema,
-} from "../../src/schemas/identity.js";
+} from "../../src/domain/entities/identity-records.js";
 
 describe("database model schemas", () => {
 	it("accepts representative rows matching each database table", () => {
@@ -37,6 +37,7 @@ describe("database model schemas", () => {
 				contract_end_date: null,
 				team_id: null,
 				is_active: true,
+				must_change_password: false,
 				created_at: timestamp,
 				updated_at: timestamp,
 			}).success,
@@ -56,6 +57,7 @@ describe("database model schemas", () => {
 				id: 1,
 				name: "Finance",
 				created_at: timestamp,
+				updated_at: timestamp,
 			}).success,
 			true,
 		);
@@ -63,9 +65,11 @@ describe("database model schemas", () => {
 			TeamSchema.safeParse({
 				id: 1,
 				name: "Payroll",
+				description: null,
 				department_id: 1,
 				id_manager: 2,
 				created_at: timestamp,
+				updated_at: timestamp,
 			}).success,
 			true,
 		);
@@ -131,6 +135,7 @@ describe("database model schemas", () => {
 				manager_comment: null,
 				reviewed_at: null,
 				created_at: timestamp,
+				updated_at: timestamp,
 			}).success,
 			true,
 		);
@@ -145,6 +150,7 @@ describe("database model schemas", () => {
 				manager_comment: null,
 				reviewed_at: null,
 				created_at: timestamp,
+				updated_at: timestamp,
 			}).success,
 			true,
 		);
@@ -234,6 +240,7 @@ describe("database model schemas", () => {
 				manager_comment: null,
 				reviewed_at: null,
 				created_at: "2026-01-05T09:00:00.000Z",
+				updated_at: "2026-01-05T09:00:00.000Z",
 			}).success,
 			false,
 		);

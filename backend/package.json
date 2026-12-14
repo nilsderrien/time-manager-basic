@@ -7,7 +7,7 @@
 		"test": "tests"
 	},
 	"scripts": {
-		"test": "tsx --test \"tests/**/*.test.ts\"",
+		"test": "tsx --test --test-concurrency=1 \"tests/**/*.test.ts\"",
 		"pretest": "npm run build --prefix ../shared/contracts",
 		"build": "npm run build --prefix ../shared/contracts && tsc -p tsconfig.json",
 		"predev": "npm run build --prefix ../shared/contracts",
@@ -51,7 +51,6 @@
 		"@types/express": "^5.0.6",
 		"@types/jsonwebtoken": "^9.0.10",
 		"@types/node": "^26.6.4",
-		"@types/pg": "^8.23.1",
 		"@types/swagger-jsdoc": "^6.0.4",
 		"@types/swagger-ui-express": "^4.1.8",
 		"tsx": "^4.23.15",

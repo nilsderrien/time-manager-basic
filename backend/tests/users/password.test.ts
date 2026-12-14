@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hashPassword, verifyPassword } from "../../src/security/password.js";
+import {
+	hashPassword,
+	verifyPassword,
+} from "../../src/infrastructure/security/password.js";
 
 test("hashPassword salts and verifyPassword checks the hash", async () => {
 	const first = await hashPassword("secret");

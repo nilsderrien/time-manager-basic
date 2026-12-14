@@ -16,6 +16,7 @@ export const LeaveRequestSchema = z
     manager_comment: z.string().nullable(),
     reviewed_at: timestampSchema.nullable(),
     created_at: timestampSchema,
+    updated_at: timestampSchema,
   })
   .refine((request) => request.start_date <= request.end_date, {
     message: 'start_date doit être antérieure ou égale à end_date',

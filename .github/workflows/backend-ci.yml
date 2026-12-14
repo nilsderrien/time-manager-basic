@@ -19,7 +19,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install backend dependencies
         working-directory: backend
@@ -83,7 +83,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install backend dependencies
         working-directory: backend
@@ -108,6 +108,8 @@ jobs:
           npm run db:migrate:status
           echo "::endgroup::"
 
+      # Test files run one at a time (--test-concurrency=1): the database
+      # suites empty the tables before each test (tests/helpers/database.ts).
       - name: Run backend tests with coverage
         working-directory: backend
         run: |
@@ -121,6 +123,7 @@ jobs:
             --test-reporter=lcov \
             --test-reporter-destination=stdout \
             --test-reporter-destination=coverage/lcov.info \
+            --test-concurrency=1 \
             --test 'tests/**/*.test.ts' || test_result=$?
           echo "::endgroup::"
           node scripts/report-coverage.js coverage/lcov.info "$test_result"
@@ -146,7 +149,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: backend/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install backend dependencies
         working-directory: backend
