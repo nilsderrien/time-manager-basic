@@ -1,0 +1,54 @@
+/**
+ * Audit trail of sensitive actions (ticket KAN-75, backend plan D12): logins,
+ * account creation and deactivation, role changes, time entry corrections,
+ * leave and late justification reviews...
+ *
+ * Use cases describe what happened with an AuditEntry and hand it to the
+ * AuditTrail port; the audit service (usecases/services/audit.service.ts)
+ * redacts secrets and persists it in `audit_logs`.
+ */
+import type { TransactionOptions } from "./transaction.js";
+
+/** Severity of an audited action (mirrors the `audit_log_gravity` enum). */
+export const AUDIT_GRAVITIES = ["low", "medium", "high", "fatal"] as const;
+export type AuditGravity = (typeof AUDIT_GRAVITIES)[number];
+
+/**
+ * Stable action identifiers, "<domain>.<object>.<event>". New sensitive
+ * actions are added here so the admin can filter the journal reliably.
+ */
+export const AUDIT_ACTIONS = {
+	loginSucceeded: "auth.login.succeeded",
+	loginFailed: "auth.login.failed",
+} as const;
+
+/** Limits of the `audit_logs` columns. */
+export const AUDIT_LIMITS = { action: 100, targetType: 50 } as const;
+
+/** What a use case reports about a sensitive action. */
+export interface AuditEntry {
+	/** Stable identifier, preferably one of AUDIT_ACTIONS. */
+	action: string;
+	/** Human-readable summary shown to the admin. Never put secrets here. */
+	message: string;
+	/** Defaults to "low". */
+	gravity?: AuditGravity;
+	/** Author of the action; null or omitted for anonymous or system actions. */
+	actorUserId?: number | null;
+	/** Type of the affected resource, for example "user" or "team". */
+	targetType?: string | null;
+	targetId?: number | null;
+	/** Business reason (for example the reason of a correction). */
+	reason?: string | null;
+	/** Before/after summary; secrets are redacted before being stored. */
+	changes?: Record<string, unknown> | null;
+}
+
+/** Port used by the use cases to write to the audit trail. */
+export interface AuditTrail {
+	/**
+	 * Records an entry. When `options.transaction` is given, the entry is
+	 * written inside it, so it is committed or rolled back with the action.
+	 */
+	record(entry: AuditEntry, options?: TransactionOptions): Promise<void>;
+}

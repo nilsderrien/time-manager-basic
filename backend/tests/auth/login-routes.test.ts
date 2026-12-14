@@ -43,6 +43,7 @@ describe("login routes", () => {
 						hash === "hash" && password === "secret",
 				},
 				tokens: { issueAccessToken: () => "signed-token" },
+				audit: { record: async () => {} },
 			}),
 			listActiveUsers: new ListActiveUsersQuery(users),
 		};

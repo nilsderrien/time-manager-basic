@@ -25,9 +25,11 @@ export const LEAVE_REQUEST_STATUSES = [
 ] as const;
 export type LeaveRequestStatus = (typeof LEAVE_REQUEST_STATUSES)[number];
 
-/** Values of the `audit_log_gravity` enum. */
-export const AUDIT_LOG_GRAVITIES = ["low", "medium", "high", "fatal"] as const;
-export type AuditLogGravity = (typeof AUDIT_LOG_GRAVITIES)[number];
+/** Values of the `audit_log_gravity` enum (owned by the domain). */
+export {
+	AUDIT_GRAVITIES as AUDIT_LOG_GRAVITIES,
+	type AuditGravity as AuditLogGravity,
+} from "../../../domain/audit.js";
 
 /** Allowed values of password_reset_tokens.purpose (CHECK constraint). */
 export const PASSWORD_TOKEN_PURPOSES = ["reset", "invitation"] as const;
