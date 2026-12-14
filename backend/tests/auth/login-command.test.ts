@@ -56,7 +56,8 @@ describe("LoginCommand", () => {
 		});
 
 		await assert.rejects(command.execute({ email: "a@x.io", password: "x" }), {
-			statusCode: 401,
+			name: "UnauthorizedError",
+			kind: "unauthorized",
 			code: "INVALID_CREDENTIALS",
 		});
 	});

@@ -16,7 +16,7 @@
  */
 import type { Request, RequestHandler } from "express";
 import type { ZodType } from "zod";
-import { AppError } from "../errors/app-error.js";
+import { ValidationError } from "../domain/errors.js";
 
 /** The request inputs these middlewares can validate. */
 type RequestPart = "body" | "params" | "query";
@@ -50,7 +50,9 @@ function validate<T>(part: RequestPart, schema: ZodType<T>): RequestHandler {
 
 		if (!result.success) {
 			const { code, message } = INVALID_PART[part];
-			next(new AppError(message, 400, code, result.error.issues));
+			next(
+				new ValidationError(message, { code, details: result.error.issues }),
+			);
 			return;
 		}
 

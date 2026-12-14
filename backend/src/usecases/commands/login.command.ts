@@ -12,10 +12,10 @@
  * arrive in Phase 3 of the backend plan.
  */
 import type { UserRole } from "../../domain/entities/user.js";
+import { UnauthorizedError } from "../../domain/errors.js";
 import type { UserRepository } from "../../domain/repositories/user.repository.js";
 import type { PasswordHasher } from "../../domain/services/password-hasher.js";
 import type { TokenIssuer } from "../../domain/services/token-issuer.js";
-import { AppError } from "../../errors/app-error.js";
 
 /** Input of the login command (already validated by the HTTP layer). */
 export interface LoginInput {
@@ -42,7 +42,8 @@ export class LoginCommand {
 	/**
 	 * Runs the login.
 	 *
-	 * @throws AppError 401 INVALID_CREDENTIALS when the credentials are wrong.
+	 * @throws UnauthorizedError INVALID_CREDENTIALS when the credentials are
+	 *   wrong (same error whatever the reason).
 	 */
 	async execute(input: LoginInput): Promise<LoginResult> {
 		const { users, passwords, tokens } = this.dependencies;
@@ -54,11 +55,9 @@ export class LoginCommand {
 		);
 
 		if (!user || !valid) {
-			throw new AppError(
-				"Email ou mot de passe incorrect",
-				401,
-				"INVALID_CREDENTIALS",
-			);
+			throw new UnauthorizedError("Email ou mot de passe incorrect", {
+				code: "INVALID_CREDENTIALS",
+			});
 		}
 
 		const token = tokens.issueAccessToken({ userId: user.id, role: user.role });
