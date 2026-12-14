@@ -8,7 +8,9 @@ Le projet est organisé en plusieurs parties afin de séparer le frontend, le ba
 ├── frontend/
 ├── documentation/
 ├── nginx/
-└── docker-compose.yml
+├── compose.yaml
+├── compose.override.yaml
+└── compose.prod.yaml
 ```
 
 ## Backend
@@ -54,8 +56,8 @@ Le dossier `documentation/` contient la documentation technique du projet.
 
 ## Nginx
 
-Le dossier `nginx/` contient la configuration du reverse proxy utilisé pour router les requêtes vers les différents services.
+Le dossier `nginx/` contient la configuration du reverse proxy, point d'entrée unique en dev comme en prod : `templates/default.conf.template` envoie `/api/` au backend et le reste au frontend (seul l'upstream du frontend change : Vite en dev, nginx statique en prod). `frontend.conf` est la configuration du nginx qui sert le build du frontend en prod.
 
 ## Docker Compose
 
-Le fichier `docker-compose.yml` orchestre les différents services du projet, notamment le frontend, le backend et PostgreSQL.
+`compose.yaml` décrit le socle commun (PostgreSQL, backend, frontend, proxy, réseaux et volume). Deux overlays l'adaptent : `compose.override.yaml` pour le dev (chargé automatiquement, hot reload, seed) et `compose.prod.yaml` pour la prod (images compilées, redémarrage automatique, secrets obligatoires). Les commandes sont dans le `README.md` à la racine.

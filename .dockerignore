@@ -1,6 +1,25 @@
-node_modules
-.env
-.git
-coverage
-dist
+# Build context of both images is the repository root (see compose.yaml), so
+# this is the only .dockerignore Docker reads. Keep the context small and free
+# of secrets: dependencies and build outputs are recreated inside the image.
+
+# Dependencies and build outputs (any workspace)
 **/node_modules
+**/dist
+**/coverage
+
+# Secrets and local environment files
+**/.env
+**/.env.*
+!**/.env.example
+secrets
+
+# VCS, editor and CI metadata
+.git
+.github
+.vscode
+
+# Docs and private notes, not needed to build any image
+documentation
+project-info
+PLAN-DEV-BACKEND.md
+plans

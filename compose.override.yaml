@@ -1,0 +1,47 @@
+# Development overlay, loaded automatically by `docker compose up` on top of
+# compose.yaml. Same topology as prod (http://localhost through the proxy),
+# plus hot reload, a published database port and development data.
+
+services:
+  # Publish PostgreSQL on the host for local tools (psql, DBeaver...).
+  db:
+    ports:
+      - "${DB_PORT:-5432}:5432"
+
+  backend:
+    build:
+      target: dev
+    environment:
+      # development: the container start command runs the seeders after the
+      # migrations (see backend/Dockerfile, stage "dev").
+      NODE_ENV: development
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      # File events do not cross bind mounts on Docker Desktop for Windows
+      # (WSL2), so `tsx watch` (chokidar) polls the sources instead. The
+      # frontend does the same through `watch.usePolling` in vite.config.js.
+      CHOKIDAR_USEPOLLING: "true"
+    volumes:
+      # Sources and configs mounted over the image copies: `tsx watch`
+      # restarts the API on every change.
+      - ./backend/src:/app/backend/src
+      - ./backend/tsconfig.json:/app/backend/tsconfig.json
+      - ./backend/biome.json:/app/backend/biome.json
+      - ./shared/contracts/src:/app/shared/contracts/src
+      - ./shared/contracts/tsconfig.json:/app/shared/contracts/tsconfig.json
+
+  frontend:
+    build:
+      target: dev
+    volumes:
+      # Sources mounted over the image copies for Vite hot module replacement.
+      - ./frontend/src:/app/frontend/src
+      - ./frontend/index.html:/app/frontend/index.html
+      - ./frontend/vite.config.js:/app/frontend/vite.config.js
+      - ./shared/contracts/src:/app/shared/contracts/src
+      - ./shared/contracts/tsconfig.json:/app/shared/contracts/tsconfig.json
+
+  proxy:
+    environment:
+      # Vite dev server. The HMR websocket goes through the proxy too (same
+      # host and port as the page, upgrade headers set in the template).
+      FRONTEND_UPSTREAM: frontend:5173
