@@ -7,7 +7,6 @@ services:
       POSTGRES_DB: ${DB_NAME}
     volumes:
       - dbdata:/var/lib/postgresql/data
-      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       - "${DB_PORT:-5432}:5432"
     healthcheck:
@@ -30,7 +29,6 @@ services:
       DB_NAME: ${DB_NAME}
       NODE_ENV: ${NODE_ENV}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
-      SEED_FILE_PATH: /app/database/populate.sql
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID}
@@ -42,7 +40,6 @@ services:
       - ./backend/biome.json:/app/backend/biome.json
       - ./shared/contracts/src:/app/shared/contracts/src
       - ./shared/contracts/tsconfig.json:/app/shared/contracts/tsconfig.json
-      - ./database/populate.sql:/app/database/populate.sql:ro
     ports:
       - "3000:3000"
     depends_on:

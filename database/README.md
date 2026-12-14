@@ -1,96 +1,94 @@
-# Alimenter la base de données
+# Base de données : migrations et seeders
 
-Ce dossier contient les scripts SQL de la base de données :
+Le schéma PostgreSQL est géré **uniquement par les migrations Sequelize** du
+backend. Il n'y a plus de script SQL d'initialisation (`init.sql`) ni de
+`populate.sql` : `sequelize.sync()` n'est jamais appelé.
 
-- `init.sql` crée le schéma lors de la première initialisation du conteneur
-  PostgreSQL ;
-- `populate.sql` ajoute les données de développement.
+| Élément | Emplacement |
+|---|---|
+| Instance Sequelize partagée | `backend/src/infrastructure/sequelize/sequelize.ts` |
+| Configuration (variables `DB_*`) | `backend/src/infrastructure/sequelize/config.ts` |
+| Migrations (ordre dans `index.ts`) | `backend/src/infrastructure/sequelize/migrations/` |
+| Seeders de développement | `backend/src/infrastructure/sequelize/seeders/` |
+| Modèles et associations | `backend/src/infrastructure/sequelize/models/` |
+| CLI (Umzug) | `backend/src/infrastructure/sequelize/cli.ts` |
 
-En environnement `development`, le backend charge automatiquement
-`populate.sql` au démarrage si la table `users` est vide. Le fichier `.env`
-racine est la configuration de référence utilisée par Docker Compose ; il doit
-contenir `NODE_ENV=development` pour activer ce comportement.
+Les migrations exécutées sont enregistrées dans la table `SequelizeMeta`, les
+seeders dans `SequelizeData` : chacun ne s'exécute qu'une fois par base.
 
-Les commandes ci-dessous doivent être exécutées depuis la racine du projet,
-avec Docker Desktop (Windows) ou Docker Engine (Linux) démarré.
+## Variables d'environnement
 
-Avec `NODE_ENV=development` dans le `.env` racine, le backend lance
-automatiquement le chargement de `populate.sql`. La commande manuelle reste
-disponible si le backend n'est pas démarré ou si les données doivent être
-chargées explicitement.
+`DB_HOST` (défaut `localhost`), `DB_PORT` (défaut `5432`), `DB_USER`,
+`DB_PASSWORD`, `DB_NAME`, `DB_SSL=true` pour une base distante en TLS, et
+`NODE_ENV` (`development`, `test` ou `production`). En production,
+`DB_USER`, `DB_PASSWORD` et `DB_NAME` sont obligatoires.
 
+## Avec Docker Compose
 
-## Linux
+Rien à faire : au démarrage, le conteneur backend applique les migrations en
+attente, puis charge le jeu de données de développement si
+`NODE_ENV=development`. En production (`docker-compose.prod.yml`), seules les
+migrations sont appliquées.
 
-Depuis la racine du projet, charger les variables du fichier `.env`, puis
-exécuter `populate.sql` dans le conteneur PostgreSQL :
+> **Base créée avec l'ancien `init.sql`** : elle n'a pas de table
+> `SequelizeMeta` et la première migration échouera (`type "user_role" already
+> exists`). Si ces données de dev peuvent être perdues, recréer le volume une
+> seule fois : `docker compose down -v` puis `docker compose up --build`.
 
-```bash
-set -a
-source .env
-set +a
-docker compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" < database/populate.sql
-```
+## Commandes (depuis `backend/`)
 
-## Windows PowerShell
+| Commande | Effet |
+|---|---|
+| `npm run db:migrate` | Applique les migrations en attente |
+| `npm run db:migrate:status` | Liste les migrations exécutées et en attente |
+| `npm run db:migrate:undo` | Annule la dernière migration |
+| `npm run db:migrate:undo:all` | Annule toutes les migrations (schéma vide) |
+| `npm run db:seed` | Charge les seeders en attente (**development uniquement**) |
+| `npm run db:seed:undo` | Supprime les données des seeders (development uniquement) |
+| `npm run db:reset` | Seeders et migrations annulés, puis réappliqués (development uniquement) |
 
-PowerShell ne transforme pas automatiquement les variables de `.env` en
-variables d'environnement. Les charger d'abord dans la session courante :
+En production, annuler une migration est refusé sauf avec
+`ALLOW_MIGRATION_UNDO=true`.
 
-```powershell
-Get-Content .env |
-  Where-Object { $_ -and -not $_.StartsWith('#') } |
-  ForEach-Object {
-    $name, $value = $_ -split '=', 2
-    Set-Item -Path "Env:$name" -Value $value
-  }
-
-Get-Content database/populate.sql -Raw |
-  docker compose exec -T db psql -U $env:DB_USER -d $env:DB_NAME
-```
-
-Le chargement des variables ne concerne que la fenêtre PowerShell courante.
-
-## Windows avec Git Bash
-
-Si Git Bash est installé, utiliser directement la procédure Linux depuis la
-racine du projet :
+Exemple dans le conteneur de dev :
 
 ```bash
-set -a
-source .env
-set +a
-docker compose exec -T db psql -U "$DB_USER" -d "$DB_NAME" < database/populate.sql
+docker compose exec backend npm run db:migrate:status
+docker compose exec backend npm run db:reset
 ```
 
-## Vérifier le résultat
-
-Pour ouvrir une session PostgreSQL dans le conteneur :
+Exemple en local, avec PostgreSQL exposé sur le port du `.env` (Git Bash) :
 
 ```bash
-docker compose exec db psql -U "$DB_USER" -d "$DB_NAME"
+cd backend
+DB_HOST=localhost DB_PORT=5432 DB_USER=timemanager DB_PASSWORD=... DB_NAME=timemanager \
+NODE_ENV=development npm run db:migrate
 ```
 
-Sous PowerShell, utiliser les variables de session :
+## Comptes de développement
 
-```powershell
-docker compose exec db psql -U $env:DB_USER -d $env:DB_NAME
-```
+Le seeder crée `alice.martin@example.com` (admin), `bruno.durand@example.com`
+(manager), `chloe.petit@example.com` et `david.leroy@example.com` (employés),
+tous avec le mot de passe `Password123!`.
 
-Puis, dans `psql`, par exemple :
+## Tests avec une base
 
-```sql
-SELECT COUNT(*) FROM users;
-\q
-```
-
-`populate.sql` est un jeu de données de développement et n'est pas prévu pour
-être exécuté plusieurs fois sur la même base : cela peut créer des doublons ou
-provoquer des erreurs de contrainte. Pour repartir d'une base vide, supprimer
-le volume Docker **uniquement si cela est intentionnel**, puis recréer le
-service :
+Les tests d'intégration (`tests/db/*`, `tests/auth/login.test.ts`) sont
+ignorés sans `DB_HOST`. Pour les lancer sur une base jetable :
 
 ```bash
-docker compose down -v
-docker compose up -d db
+docker run -d --name tm-pg-test -e POSTGRES_USER=tm -e POSTGRES_PASSWORD=tm -e POSTGRES_DB=tm -p 55432:5432 postgres:16-alpine
+cd backend
+export DB_HOST=localhost DB_PORT=55432 DB_USER=tm DB_PASSWORD=tm DB_NAME=tm
+npm run db:migrate && npm test
+docker rm -f tm-pg-test
 ```
+
+## Ajouter une migration
+
+1. Créer `backend/src/infrastructure/sequelize/migrations/<AAAAMMJJNNNN>-<description>.ts`
+   qui exporte un objet `Migration` (`name`, `up`, `down`), en s'inspirant des
+   migrations existantes (`inTransaction`, SQL statique uniquement).
+2. L'ajouter **à la fin** du tableau de `migrations/index.ts`.
+3. Ne jamais modifier une migration déjà appliquée : en créer une nouvelle.
+4. Mettre à jour `documentation/schema.dbml` et le modèle correspondant.
