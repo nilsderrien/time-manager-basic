@@ -11,6 +11,7 @@ import {
 	type DatabaseCheck,
 } from "../controllers/health.controller.js";
 import { createUsersController } from "../controllers/users.controller.js";
+import { createRequireAuth } from "../middlewares/authenticate.js";
 import { createAuthRouter } from "./auth.routes.js";
 import { createHealthRouter } from "./health.routes.js";
 import { createUsersRouter } from "./users.routes.js";
@@ -29,12 +30,17 @@ export function createApiRouter({
 	logger,
 }: ApiRouterOptions): Router {
 	const router = Router();
+	// One instance shared by every router that has protected routes.
+	const requireAuth = createRequireAuth(dependencies.authenticate);
 
 	// TODO: Add an automated check that every exposed route is documented.
 	router.use(createHealthRouter(createHealthController(databaseCheck, logger)));
 	router.use(createAuthRouter(createAuthController(dependencies.login)));
 	router.use(
-		createUsersRouter(createUsersController(dependencies.listActiveUsers)),
+		createUsersRouter(
+			createUsersController(dependencies.listActiveUsers),
+			requireAuth,
+		),
 	);
 
 	return router;

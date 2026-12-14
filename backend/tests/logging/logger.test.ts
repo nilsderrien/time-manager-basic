@@ -4,6 +4,10 @@ import { Writable } from "node:stream";
 import { describe, it } from "node:test";
 import { createApp } from "../../src/app.js";
 import { createLogger } from "../../src/config/logger.js";
+import {
+	createFakeDependencies,
+	fakeTokenFor,
+} from "../helpers/fake-dependencies.js";
 
 describe("structured logging", () => {
 	it("logs HTTP requests without query strings or sensitive values", async () => {
@@ -15,7 +19,11 @@ describe("structured logging", () => {
 			},
 		});
 		const testLogger = createLogger("debug", destination);
-		const server = createApp(async () => {}, testLogger).listen(0);
+		const server = createApp(
+			async () => {},
+			testLogger,
+			createFakeDependencies(),
+		).listen(0);
 
 		try {
 			const { port } = server.address() as AddressInfo;
@@ -33,7 +41,11 @@ describe("structured logging", () => {
 				`http://127.0.0.1:${port}/api/users`,
 				{
 					method: "POST",
-					headers: { "Content-Type": "application/json" },
+					headers: {
+						"Content-Type": "application/json",
+						// The route requires a manager or an admin.
+						Authorization: `Bearer ${fakeTokenFor("admin")}`,
+					},
 					body: JSON.stringify({
 						first_name: "Ada",
 						last_name: "Lovelace",
@@ -65,7 +77,8 @@ describe("structured logging", () => {
 			assert.ok(
 				!lines.join("").includes("query-secret") &&
 					!lines.join("").includes("header-secret") &&
-					!lines.join("").includes("cookie-secret"),
+					!lines.join("").includes("cookie-secret") &&
+					!lines.join("").includes(fakeTokenFor("admin")),
 			);
 		} finally {
 			await new Promise<void>((resolve, reject) => {

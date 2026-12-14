@@ -1,0 +1,94 @@
+/**
+ * In-memory application dependencies for the HTTP tests that run without a
+ * database: `createFakeDependencies()` returns a complete AppDependencies
+ * whose use cases work on fakes, and any of them can be overridden.
+ *
+ * Authentication is faked too: the access token `fakeTokenFor(role)`
+ * authenticates the matching user of FAKE_USERS, any other token is
+ * rejected, so routes protected by `requireAuth` / `requireRole` can be
+ * exercised without signing real JWTs.
+ */
+import type { AppDependencies } from "../../src/composition-root.js";
+import type { SessionUser, UserRole } from "../../src/domain/entities/user.js";
+import type { UserRepository } from "../../src/domain/repositories/user.repository.js";
+import { LoginCommand } from "../../src/usecases/commands/login.command.js";
+import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
+import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
+
+/** One active user per role, known by the fake repositories. */
+export const FAKE_USERS: Record<UserRole, SessionUser> = {
+	admin: {
+		id: 1,
+		first_name: "Ada",
+		last_name: "Admin",
+		email: "admin@test.local",
+		role: "admin",
+		must_change_password: false,
+	},
+	manager: {
+		id: 2,
+		first_name: "Max",
+		last_name: "Manager",
+		email: "manager@test.local",
+		role: "manager",
+		must_change_password: false,
+	},
+	employee: {
+		id: 3,
+		first_name: "Eve",
+		last_name: "Employee",
+		email: "employee@test.local",
+		role: "employee",
+		must_change_password: false,
+	},
+};
+
+/** Access token accepted by the fake authentication for `role`. */
+export function fakeTokenFor(role: UserRole): string {
+	return `fake-token-${role}`;
+}
+
+/** Repository fake knowing FAKE_USERS (no credentials: logins fail). */
+export function fakeUserRepository(): UserRepository {
+	const users = Object.values(FAKE_USERS);
+	return {
+		findActiveCredentialsByEmail: async () => null,
+		findActiveSessionUserById: async (id) =>
+			users.find((user) => user.id === id) ?? null,
+		listActiveSummaries: async () =>
+			users.map(({ id, first_name, last_name, role }) => ({
+				id,
+				first_name,
+				last_name,
+				role,
+			})),
+	};
+}
+
+/** Builds fake dependencies, replacing the given use cases. */
+export function createFakeDependencies(
+	overrides: Partial<AppDependencies> = {},
+): AppDependencies {
+	const users = fakeUserRepository();
+	const tokens = {
+		issueAccessToken: () => "fake-access-token",
+		verifyAccessToken: (token: string) => {
+			const user = Object.values(FAKE_USERS).find(
+				(candidate) => fakeTokenFor(candidate.role) === token,
+			);
+			return user ? { userId: user.id, role: user.role } : null;
+		},
+	};
+
+	return {
+		login: new LoginCommand({
+			users,
+			passwords: { hash: async () => "hash", verify: async () => false },
+			tokens,
+			audit: { record: async () => {} },
+		}),
+		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
+		listActiveUsers: new ListActiveUsersQuery(users),
+		...overrides,
+	};
+}
