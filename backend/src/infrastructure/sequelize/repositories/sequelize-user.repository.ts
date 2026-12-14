@@ -7,6 +7,7 @@
  */
 import { col, fn, where } from "sequelize";
 import type {
+	SessionUser,
 	UserCredentials,
 	UserSummary,
 } from "../../../domain/entities/user.js";
@@ -28,6 +29,30 @@ export class SequelizeUserRepository implements UserRepository {
 
 		if (!user) return null;
 		return { id: user.id, role: user.role, passwordHash: user.password };
+	}
+
+	async findActiveSessionUserById(id: number): Promise<SessionUser | null> {
+		const user = await User.findOne({
+			attributes: [
+				"id",
+				"first_name",
+				"last_name",
+				"email",
+				"role",
+				"must_change_password",
+			],
+			where: { id, is_active: true },
+		});
+
+		if (!user) return null;
+		return {
+			id: user.id,
+			first_name: user.first_name,
+			last_name: user.last_name,
+			email: user.email,
+			role: user.role,
+			must_change_password: user.must_change_password,
+		};
 	}
 
 	async listActiveSummaries(): Promise<UserSummary[]> {

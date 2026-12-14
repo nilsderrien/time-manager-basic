@@ -10,6 +10,7 @@ import { after, before, describe, it } from "node:test";
 import { createApp } from "../../src/app.js";
 import { logger } from "../../src/config/logger.js";
 import { LoginCommand } from "../../src/usecases/commands/login.command.js";
+import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
 
 /** Sends a JSON POST request to the test server. */
@@ -32,6 +33,7 @@ describe("login routes", () => {
 				email === "bob@test.local"
 					? { id: 3, role: "manager" as const, passwordHash: "hash" }
 					: null,
+			findActiveSessionUserById: async () => null,
 			listActiveSummaries: async () => [],
 		};
 		const dependencies = {
@@ -44,6 +46,10 @@ describe("login routes", () => {
 				},
 				tokens: { issueAccessToken: () => "signed-token" },
 				audit: { record: async () => {} },
+			}),
+			authenticate: new AuthenticateAccessTokenQuery({
+				tokens: { verifyAccessToken: () => null },
+				users,
 			}),
 			listActiveUsers: new ListActiveUsersQuery(users),
 		};

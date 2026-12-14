@@ -17,6 +17,7 @@ const ALICE: UserCredentials = { id: 7, role: "admin", passwordHash: "hash" };
 function usersWith(account: UserCredentials | null): UserRepository {
 	return {
 		findActiveCredentialsByEmail: async () => account,
+		findActiveSessionUserById: async () => null,
 		listActiveSummaries: async () => [],
 	};
 }

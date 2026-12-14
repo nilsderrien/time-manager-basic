@@ -11,12 +11,15 @@ import { scryptPasswordHasher } from "./infrastructure/security/password.js";
 import { SequelizeAuditLogRepository } from "./infrastructure/sequelize/repositories/sequelize-audit-log.repository.js";
 import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories/sequelize-user.repository.js";
 import { LoginCommand } from "./usecases/commands/login.command.js";
+import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "./usecases/queries/list-active-users.query.js";
 import { AuditService } from "./usecases/services/audit.service.js";
 
 /** The use cases exposed to the HTTP layer. */
 export interface AppDependencies {
 	login: LoginCommand;
+	/** Resolves the user of an access token (used by requireAuth). */
+	authenticate: AuthenticateAccessTokenQuery;
 	listActiveUsers: ListActiveUsersQuery;
 }
 
@@ -33,6 +36,7 @@ export function createDependencies(): AppDependencies {
 			tokens,
 			audit,
 		}),
+		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
 		listActiveUsers: new ListActiveUsersQuery(users),
 	};
 }

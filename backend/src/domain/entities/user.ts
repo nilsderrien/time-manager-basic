@@ -23,6 +23,23 @@ export interface UserCredentials {
 	passwordHash: string | null;
 }
 
+/**
+ * Identity of an authenticated user: what the session routes return
+ * (`user` of the login and refresh responses, `GET /api/auth/me`) and
+ * what the authentication middleware attaches to each request. It is always
+ * read from the database, so a role change or a deactivation takes effect on
+ * the next request (KAN-40), whatever the access token says.
+ */
+export interface SessionUser {
+	id: number;
+	first_name: string;
+	last_name: string;
+	email: string;
+	role: UserRole;
+	/** True while the user must replace a temporary password (KAN-39). */
+	must_change_password: boolean;
+}
+
 /** Public, non-sensitive summary of a user (used by listings). */
 export interface UserSummary {
 	id: number;
