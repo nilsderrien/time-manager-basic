@@ -11,6 +11,7 @@ import { createSchedulingAndTimeTracking } from "./202612140002-create-schedulin
 import { createRequests } from "./202612140003-create-requests.js";
 import { createSecurityTokens } from "./202612140004-create-security-tokens.js";
 import { createAuditLogs } from "./202612140005-create-audit-logs.js";
+import { fixSchemaGaps } from "./202612140006-fix-schema-gaps.js";
 
 export const migrations: Migration[] = [
 	createEnumsAndOrganization,
@@ -18,4 +19,5 @@ export const migrations: Migration[] = [
 	createRequests,
 	createSecurityTokens,
 	createAuditLogs,
+	fixSchemaGaps,
 ];
