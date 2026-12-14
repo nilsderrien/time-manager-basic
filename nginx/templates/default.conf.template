@@ -1,0 +1,61 @@
+# Reverse proxy: the single entry point of the stack, identical in dev and
+# prod. At startup the nginx image runs envsubst on /etc/nginx/templates/*.template
+# and writes the result to /etc/nginx/conf.d/. Only variables defined in the
+# container environment are substituted, so nginx's own $variables are kept.
+#
+# Environment (set in compose.override.yaml / compose.prod.yaml):
+#   FRONTEND_UPSTREAM  host:port of the frontend
+#                      dev:  frontend:5173 (Vite dev server, HMR websocket)
+#                      prod: frontend:8080 (static nginx)
+#
+# CORS is intentionally NOT handled here: the browser always talks to this
+# single origin, and any cross-origin access is decided by the backend from
+# CORS_ORIGINS (backend/src/config/cors.ts). Adding CORS headers here would
+# duplicate Access-Control-Allow-Origin, which browsers reject.
+
+# "Connection: upgrade" only when the client asks for a protocol upgrade
+# (websocket, e.g. Vite HMR); otherwise "close" towards the upstream.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    # Unprivileged port (the image runs as non-root); compose publishes it on
+    # the host as ${HTTP_PORT:-80}.
+    listen 8080;
+    server_name _;
+
+    # Request body limit (JSON API, no file uploads yet).
+    client_max_body_size 10m;
+
+    # Docker's embedded DNS. Upstreams are stored in variables below so nginx
+    # resolves them per request: it starts even if a service is not up yet
+    # and follows a container that was recreated with a new IP.
+    resolver 127.0.0.11 valid=10s ipv6=off;
+
+    # Headers shared by both locations: original host, client IP chain and
+    # scheme, plus the websocket upgrade handshake.
+    proxy_http_version 1.1;
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade           $http_upgrade;
+    proxy_set_header Connection        $connection_upgrade;
+
+    # Backend API. No URI part in proxy_pass: the request path (/api/...) is
+    # forwarded unchanged, as the Express routes are mounted under /api.
+    location /api/ {
+        set $backend_upstream backend:3000;
+        proxy_pass http://$backend_upstream;
+    }
+
+    # Everything else: the frontend (Vite in dev, static files in prod).
+    location / {
+        set $frontend_upstream ${FRONTEND_UPSTREAM};
+        proxy_pass http://$frontend_upstream;
+        # Keep long-lived websocket connections (Vite HMR) open.
+        proxy_read_timeout 1h;
+    }
+}

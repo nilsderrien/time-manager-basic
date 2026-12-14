@@ -1,0 +1,93 @@
+# Base stack, shared by dev and prod. Never used alone:
+#   dev : docker compose up                    (adds compose.override.yaml automatically)
+#   prod: docker compose -f compose.yaml -f compose.prod.yaml up -d
+#
+# Both environments expose the same topology: the browser only talks to the
+# proxy, which sends /api/ to the backend and everything else to the frontend.
+# Values come from the shell or from the .env file next to this file
+# (see .env.example).
+
+services:
+  # PostgreSQL, reachable only from the backend network.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:-timemanager}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:-timemanager}
+    volumes:
+      # Named volume: data survives container recreation (removed by `down -v`).
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      # Ready when the server accepts connections on the application database.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backnet
+
+  # Express API. The build target (dev or prod) is chosen by the overlay file.
+  # Its healthcheck (GET /api/health) is defined in backend/Dockerfile.
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      # Database connection: the db service on the internal network.
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-timemanager}
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: ${DB_NAME:-timemanager}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Empty by default in every environment: the browser reaches the API
+      # through the same-origin proxy, so no cross-origin access is needed.
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
+      MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
+      MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
+    depends_on:
+      # Migrations run at startup, so wait until PostgreSQL accepts connections.
+      db:
+        condition: service_healthy
+    networks:
+      - backnet
+      - frontnet
+
+  # React app: Vite dev server (dev) or static nginx (prod), set by the overlay.
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    networks:
+      - frontnet
+
+  # Single entry point published on the host. Its config is rendered from
+  # nginx/templates/ at startup; only FRONTEND_UPSTREAM differs between
+  # environments (set by the overlay files).
+  proxy:
+    # Same nginx image as the prod frontend; runs as non-root on port 8080.
+    image: nginxinc/nginx-unprivileged:1.30-alpine
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    networks:
+      - frontnet
+
+volumes:
+  dbdata:
+
+networks:
+  # proxy <-> frontend <-> backend
+  frontnet:
+  # backend <-> db (the proxy and the frontend cannot reach the database)
+  backnet:
