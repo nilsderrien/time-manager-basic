@@ -1,15 +1,37 @@
+/**
+ * HTTP controller for email/password authentication (`POST /api/login`).
+ *
+ * Temporary implementation: it will move to `/api/auth/login` with access and
+ * refresh tokens in Phase 3 of the backend plan.
+ */
 import { LoginRequestSchema } from "@time-manager/contracts/auth";
 import { Router } from "express";
 import jwt from "jsonwebtoken";
-import { pool } from "../db/pool.js";
+import { col, fn, where } from "sequelize";
 import { AppError } from "../errors/app-error.js";
+import { User } from "../infrastructure/sequelize/models/index.js";
 import { validateBody } from "../middlewares/validate-body.js";
 import { verifyPassword } from "../security/password.js";
 
 export const loginController = Router();
 
-// Hash factice pour garder un temps de réponse constant si l'email est inconnu
+// Dummy hash verified when the email is unknown, so the response time does not
+// reveal whether an account exists.
 const DUMMY_HASH = `${"00".repeat(16)}:${"00".repeat(64)}`;
+
+/**
+ * Finds an active user by email, case-insensitively (matches the unique index
+ * on lower(email)), including the password hash needed for verification.
+ */
+function findActiveUserForLogin(email: string) {
+	return User.scope("withPassword").findOne({
+		attributes: ["id", "role", "password"],
+		where: [
+			where(fn("lower", col("email")), fn("lower", email)),
+			{ is_active: true },
+		],
+	});
+}
 
 /**
  * @openapi
@@ -44,13 +66,8 @@ loginController.post(
 				email: string;
 				password: string;
 			};
-			const { rows } = await pool.query(
-				"SELECT id, role, password FROM users WHERE lower(email) = lower($1) AND is_active",
-				[email],
-			);
-			const user = rows[0] as
-				| { id: number; role: string; password: string | null }
-				| undefined;
+			const user = await findActiveUserForLogin(email);
+			// Always run scrypt, even for unknown emails (constant time).
 			const valid = await verifyPassword(
 				password,
 				user?.password ?? DUMMY_HASH,

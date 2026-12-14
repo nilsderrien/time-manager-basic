@@ -1,7 +1,13 @@
+/**
+ * HTTP controller for the users resource (`/api/users`).
+ *
+ * Temporary implementation: authentication, authorization and the full CRUD
+ * arrive in Phases 3 and 4 of the backend plan.
+ */
 import { CreateUserSchema } from "@time-manager/contracts/users";
 import { Router } from "express";
-import { pool } from "../db/pool.js";
 import { AppError } from "../errors/app-error.js";
+import { User } from "../infrastructure/sequelize/models/index.js";
 import { validateBody } from "../middlewares/validate-body.js";
 
 export const usersController = Router();
@@ -32,10 +38,13 @@ export const usersController = Router();
  */
 usersController.get("/api/users", async (_request, response, next) => {
 	try {
-		const { rows } = await pool.query(
-			"SELECT id, first_name, last_name, role FROM users WHERE is_active ORDER BY id",
-		);
-		response.json(rows);
+		// Only non-sensitive columns of active users.
+		const users = await User.findAll({
+			attributes: ["id", "first_name", "last_name", "role"],
+			where: { is_active: true },
+			order: [["id", "ASC"]],
+		});
+		response.json(users);
 	} catch (error) {
 		next(error);
 	}

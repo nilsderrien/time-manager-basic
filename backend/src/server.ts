@@ -1,7 +1,15 @@
+/**
+ * Process entry point: loads the environment, starts the HTTP server and
+ * handles graceful shutdown (HTTP server first, then the database pool).
+ *
+ * The database schema is not created here: migrations (and development
+ * seeders) run before the server starts, see the db:* npm scripts and the
+ * backend Dockerfile.
+ */
 import "dotenv/config";
 import { createApp } from "./app.js";
 import { logger } from "./config/logger.js";
-import { seedDevelopmentDatabase } from "./db/development-seed.js";
+import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 
 const app = createApp();
 const server = await startServer().catch((error: unknown) => {
@@ -10,14 +18,13 @@ const server = await startServer().catch((error: unknown) => {
 	return undefined;
 });
 
+/** Validates PORT and starts listening. */
 async function startServer() {
 	const port = Number(process.env.PORT ?? 3000);
 
 	if (!Number.isInteger(port) || port < 1 || port > 65_535) {
 		throw new Error("PORT must be an integer between 1 and 65535");
 	}
-
-	await seedDevelopmentDatabase();
 
 	return app.listen(port, () => {
 		logger.info({ port }, "Backend listening");
@@ -32,6 +39,7 @@ if (server) {
 		process.exitCode = 1;
 	});
 
+	/** Stops accepting requests, then releases the database connections. */
 	function shutdown(signal: string): void {
 		logger.info({ signal }, "Shutdown signal received");
 
@@ -42,7 +50,15 @@ if (server) {
 				return;
 			}
 
-			process.exitCode = 0;
+			sequelize.close().then(
+				() => {
+					process.exitCode = 0;
+				},
+				(closeError: unknown) => {
+					logger.error({ err: closeError }, "Unable to close the database");
+					process.exitCode = 1;
+				},
+			);
 		});
 	}
 
