@@ -1,0 +1,32 @@
+# Production overlay, applied explicitly on top of compose.yaml:
+#   docker compose -f compose.yaml -f compose.prod.yaml up -d --build
+# Compiled images, automatic restarts, no published database port, and
+# mandatory secrets: `${VAR:?message}` makes compose refuse to start when a
+# secret is missing or empty instead of falling back to a weak default.
+
+services:
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set for production}
+
+  backend:
+    build:
+      target: prod
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set for production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set for production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set for production}
+
+  frontend:
+    build:
+      target: prod
+    restart: unless-stopped
+
+  proxy:
+    restart: unless-stopped
+    environment:
+      # Static nginx of the frontend prod image (unprivileged port).
+      FRONTEND_UPSTREAM: frontend:8080

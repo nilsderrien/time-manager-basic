@@ -11,7 +11,7 @@ Les workflows suivants sont réutilisables (`workflow_call`) et sont normalement
 - [`backend-ci.yml`](backend-ci.yml) vérifie le backend avec le typecheck et Biome, exécute les tests avec PostgreSQL 16 et produit un rapport de couverture LCOV. Le script `backend/scripts/report-coverage.js` écrit le résumé GitHub; sous 80 %, il émet un avertissement sans faire échouer les tests. Le rapport LCOV est téléversé comme artefact. Un job distinct construit le backend.
 - [`frontend-ci.yml`](frontend-ci.yml) exécute Biome, construit l'application avec Node.js 22 et lance Pa11y CI sur le frontend servi. Les URLs auditées sont définies dans [`frontend/.pa11yci.json`](../../frontend/.pa11yci.json).
 - [`dependency-audit.yml`](dependency-audit.yml) lance `npm audit --omit=dev --audit-level=high` pour les dépendances de production du backend et du frontend.
-- [`docker-build.yml`](docker-build.yml) construit les images backend et frontend avec Buildx et le cache GitHub Actions. Les images ne sont pas publiées.
+- [`docker-build.yml`](docker-build.yml) valide la configuration Compose dev (`compose.yaml` + `compose.override.yaml`) et prod (`compose.yaml` + `compose.prod.yaml`) avec des valeurs factices, vérifie que la prod refuse de démarrer sans ses secrets, puis construit les cibles `dev` et `prod` des images backend et frontend avec Buildx et le cache GitHub Actions. Les images ne sont pas publiées.
 
 Les workflows réutilisables ne définissent pas de déclencheur manuel direct : utiliser `workflow_dispatch` sur `ci.yml` pour lancer toute la CI.
 
