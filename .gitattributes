@@ -1,0 +1,6 @@
+# Fins de ligne LF partout (Biome et CI Linux), quel que soit core.autocrlf
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
