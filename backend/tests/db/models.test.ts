@@ -8,10 +8,12 @@
  * transaction that is rolled back, so the database is left untouched.
  */
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, describe, it } from "node:test";
 import type { Transaction } from "sequelize";
 import {
 	Department,
+	RefreshToken,
 	Team,
 	TimeEntry,
 	User,
@@ -124,6 +126,47 @@ describe("Sequelize models", { skip: !process.env.DB_HOST }, () => {
 			assert.equal(loaded?.manager?.password, undefined);
 			assert.equal(loaded?.department?.name, "Test department");
 			assert.equal(loaded?.members?.length, 1);
+		});
+	});
+
+	it("chains rotated refresh tokens of one family", async () => {
+		await withRollback(async (transaction) => {
+			const user = await createUser(transaction, "refresh@test.local");
+			const familyId = randomUUID();
+			const expiresAt = new Date(Date.now() + 60_000);
+			const first = await RefreshToken.create(
+				{
+					user_id: user.id,
+					token_hash: "h1",
+					family_id: familyId,
+					expires_at: expiresAt,
+				},
+				{ transaction },
+			);
+			const second = await RefreshToken.create(
+				{
+					user_id: user.id,
+					token_hash: "h2",
+					family_id: familyId,
+					expires_at: expiresAt,
+				},
+				{ transaction },
+			);
+			await first.update(
+				{ revoked_at: new Date(), replaced_by_id: second.id },
+				{ transaction },
+			);
+
+			const reloaded = await RefreshToken.findByPk(first.id, { transaction });
+			assert.equal(reloaded?.family_id, familyId);
+			assert.equal(reloaded?.replaced_by_id, second.id);
+			// The hash stays hidden outside the dedicated scope.
+			assert.equal(reloaded?.token_hash, undefined);
+
+			// Deleting the successor unlinks it instead of failing.
+			await second.destroy({ transaction });
+			await reloaded?.reload({ transaction });
+			assert.equal(reloaded?.replaced_by_id, null);
 		});
 	});
 });

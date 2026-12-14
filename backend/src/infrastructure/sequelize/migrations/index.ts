@@ -13,6 +13,7 @@ import { createSecurityTokens } from "./202612140004-create-security-tokens.js";
 import { createAuditLogs } from "./202612140005-create-audit-logs.js";
 import { fixSchemaGaps } from "./202612140006-fix-schema-gaps.js";
 import { addForeignKeyIndexes } from "./202612140007-add-foreign-key-indexes.js";
+import { addRefreshTokenFamilies } from "./202612140008-add-refresh-token-families.js";
 
 export const migrations: Migration[] = [
 	createEnumsAndOrganization,
@@ -22,4 +23,5 @@ export const migrations: Migration[] = [
 	createAuditLogs,
 	fixSchemaGaps,
 	addForeignKeyIndexes,
+	addRefreshTokenFamilies,
 ];

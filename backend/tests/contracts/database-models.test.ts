@@ -159,6 +159,8 @@ describe("database model schemas", () => {
 				id: 1,
 				user_id: 2,
 				token_hash: "hashed-token",
+				family_id: "5b3f8a52-8f0e-4c55-9b7e-3f1d2c4a6e01",
+				replaced_by_id: null,
 				expires_at: timestamp,
 				revoked_at: null,
 				created_at: timestamp,
