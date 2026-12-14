@@ -1,24 +1,67 @@
+import { isAxiosError } from 'axios';
+import { type FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { setSession } from './session';
+import { api } from '../../lib/api';
+import { type Role, setSession } from './session';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  // TEMPORAIRE : simule une connexion tant que le backend n'est pas branché
-  const fakeLogin = (role: 'employee' | 'manager') => {
-    setSession('fake-token', role);
-    navigate(role === 'manager' ? '/dashboard' : '/');
+  const onSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const { data } = await api.post<{ token: string; role: Role }>('/login', {
+        email,
+        password,
+      });
+      setSession(data.token, data.role);
+      navigate(data.role === 'employee' ? '/' : '/dashboard');
+    } catch (err) {
+      setError(
+        isAxiosError(err) && err.response?.status === 401
+          ? 'Email ou mot de passe incorrect'
+          : 'Erreur de connexion, réessayez',
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <main>
       <h1>Connexion</h1>
-      <button type="button" onClick={() => fakeLogin('employee')}>
-        Simuler un employé
-      </button>
-      <button type="button" onClick={() => fakeLogin('manager')}>
-        Simuler un manager
-      </button>
+      <form onSubmit={onSubmit}>
+        <label>
+          Email
+          <input
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+        <label>
+          Mot de passe
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button type="submit" disabled={loading}>
+          {loading ? 'Connexion…' : 'Se connecter'}
+        </button>
+      </form>
     </main>
   );
 }

@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { hashPassword } from "../security/password.js";
 import { logger } from "../config/logger.js";
 import { pool } from "./pool.js";
 
@@ -27,6 +28,10 @@ export async function seedDevelopmentDatabase(): Promise<void> {
 
 		const seedSql = await readFile(seedFilePath, "utf8");
 		await client.query(seedSql);
+		await client.query(
+			"UPDATE users SET password = $1 WHERE password IS NULL",
+			[await hashPassword("Password123!")],
+		);
 		await client.query("COMMIT");
 		logger.info("Development database populated");
 	} catch (error) {
