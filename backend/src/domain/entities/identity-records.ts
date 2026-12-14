@@ -1,3 +1,11 @@
+/**
+ * Backend-internal Zod schemas of the identity records (refresh tokens,
+ * password reset tokens, OAuth accounts).
+ *
+ * They describe rows that hold secrets (token hashes) or link external
+ * identities, so they deliberately live in the backend domain and are never
+ * exported through shared/contracts: no API response may expose them.
+ */
 import { z } from "zod";
 
 const idSchema = z.number().int().positive();

@@ -18,7 +18,7 @@ import {
 	oauthAccountSchema,
 	passwordResetTokenSchema,
 	refreshTokenSchema,
-} from "../../src/schemas/identity.js";
+} from "../../src/domain/entities/identity-records.js";
 
 describe("database model schemas", () => {
 	it("accepts representative rows matching each database table", () => {

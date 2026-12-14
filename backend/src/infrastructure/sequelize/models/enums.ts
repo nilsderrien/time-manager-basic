@@ -4,9 +4,8 @@
  * shared/contracts/src/database-enums.schema.ts).
  */
 
-/** Values of the `user_role` enum. */
-export const USER_ROLES = ["admin", "manager", "employee"] as const;
-export type UserRole = (typeof USER_ROLES)[number];
+/** Values of the `user_role` enum (owned by the domain, re-exported here). */
+export { USER_ROLES, type UserRole } from "../../../domain/entities/user.js";
 
 /** Values of the `late_justification_status` enum. */
 export const LATE_JUSTIFICATION_STATUSES = [

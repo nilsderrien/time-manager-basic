@@ -8,6 +8,7 @@
  */
 import "dotenv/config";
 import { createApp } from "./app.js";
+import { assertAuthConfig } from "./config/auth.js";
 import { logger } from "./config/logger.js";
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 
@@ -18,8 +19,15 @@ const server = await startServer().catch((error: unknown) => {
 	return undefined;
 });
 
-/** Validates PORT and starts listening. */
+/**
+ * Validates the configuration (secrets, PORT) and starts listening. A missing
+ * secret is fatal in production and only reported in development.
+ */
 async function startServer() {
+	for (const problem of assertAuthConfig()) {
+		logger.warn({ problem }, "Incomplete authentication configuration");
+	}
+
 	const port = Number(process.env.PORT ?? 3000);
 
 	if (!Number.isInteger(port) || port < 1 || port > 65_535) {

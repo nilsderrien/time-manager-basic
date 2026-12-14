@@ -1,34 +1,39 @@
 /**
  * Express application factory: middlewares, routes and error handling.
  *
- * The database check and the logger are injectable so tests can build an app
- * without a real database.
+ * The database check, the logger and the use cases are injectable so tests can
+ * build an app without a real database. HTTP concerns stay here and in
+ * routes/ and controllers/; business rules live in usecases/ (hexagonal
+ * layout, see documentation/architechture.md).
  */
 import express from "express";
 import type { Logger } from "pino";
 import swaggerUi from "swagger-ui-express";
+import {
+	type AppDependencies,
+	createDependencies,
+} from "./composition-root.js";
 import { logger } from "./config/logger.js";
 import { swaggerSpec } from "./config/swagger.js";
-import { healthController } from "./controllers/health.controller.js";
-import { loginController } from "./controllers/login.controller.js";
-import { usersController } from "./controllers/users.controller.js";
+import type { DatabaseCheck } from "./controllers/health.controller.js";
 import { checkDatabase } from "./infrastructure/sequelize/sequelize.js";
 import { errorHandler } from "./middlewares/error-handler.js";
 import { notFound } from "./middlewares/not-found.js";
 import { createRequestLogger } from "./middlewares/request-logger.js";
-
-/** Resolves when the database answers, rejects otherwise. */
-type DatabaseCheck = () => Promise<void>;
+import { createApiRouter } from "./routes/index.js";
 
 /**
  * Builds the Express application.
  *
  * @param databaseCheck Probe used by `GET /api/health/db`.
  * @param appLogger Logger used for request logs and health check failures.
+ * @param dependencies Use cases served by the routes (defaults to the
+ *   production wiring of composition-root.ts).
  */
 export function createApp(
 	databaseCheck: DatabaseCheck = checkDatabase,
 	appLogger: Logger = logger,
+	dependencies: AppDependencies = createDependencies(),
 ) {
 	const app = express();
 
@@ -54,23 +59,11 @@ export function createApp(
 	});
 
 	app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-	app.get("/api/health/db", async (request, response) => {
-		try {
-			await databaseCheck();
-			response.json({ status: "ok", database: "up" });
-		} catch (error) {
-			appLogger.error(
-				{ err: error, requestId: request.id },
-				"Database health check failed",
-			);
-			response.status(503).json({ status: "error", database: "down" });
-		}
-	});
-
-	// TODO: Add an automated check that every exposed route is documented.
-	app.use(healthController);
-	app.use(loginController);
-	app.use(usersController);
+	// Every resource router is mounted under /api (plan, decision D3).
+	app.use(
+		"/api",
+		createApiRouter({ dependencies, databaseCheck, logger: appLogger }),
+	);
 
 	app.use(notFound);
 

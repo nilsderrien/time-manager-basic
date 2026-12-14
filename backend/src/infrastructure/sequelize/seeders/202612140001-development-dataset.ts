@@ -14,7 +14,7 @@
  * is ever concatenated into the SQL text.
  */
 import type { QueryInterface, Transaction } from "sequelize";
-import { hashPassword } from "../../../security/password.js";
+import { hashPassword } from "../../security/password.js";
 import { inTransaction, type Migration } from "../migration.js";
 
 /** Development password shared by every seeded account. */

@@ -8,9 +8,9 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { createApp } from "../../src/app.js";
+import { hashPassword } from "../../src/infrastructure/security/password.js";
 import { User } from "../../src/infrastructure/sequelize/models/index.js";
 import { sequelize } from "../../src/infrastructure/sequelize/sequelize.js";
-import { hashPassword } from "../../src/security/password.js";
 
 const EMAIL = "login.integration@test.local";
 const PASSWORD = "Password123!";
