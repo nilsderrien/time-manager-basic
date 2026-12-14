@@ -8,7 +8,7 @@
 import { LoginRequestSchema } from "@time-manager/contracts/auth";
 import { Router } from "express";
 import type { createAuthController } from "../controllers/auth.controller.js";
-import { validateBody } from "../middlewares/validate-body.js";
+import { validateBody } from "../middlewares/validate-request.js";
 
 /** Builds the authentication router from its controller. */
 export function createAuthRouter(

@@ -4,7 +4,7 @@
 import { CreateUserSchema } from "@time-manager/contracts/users";
 import { Router } from "express";
 import type { createUsersController } from "../controllers/users.controller.js";
-import { validateBody } from "../middlewares/validate-body.js";
+import { validateBody } from "../middlewares/validate-request.js";
 
 /** Builds the users router from its controller. */
 export function createUsersRouter(
