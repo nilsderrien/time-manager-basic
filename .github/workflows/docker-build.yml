@@ -7,9 +7,47 @@ permissions:
   contents: read
 
 jobs:
+  # Checks that the dev and prod Compose combinations are valid, and that the
+  # prod overlay refuses to render without its mandatory secrets. Dummy values
+  # only: nothing is started.
+  compose-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      DB_USER: ci
+      DB_PASSWORD: ci_dummy_password
+      DB_NAME: ci
+      JWT_SECRET: ci_dummy_jwt_secret
+      JWT_REFRESH_SECRET: ci_dummy_refresh_secret
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate dev configuration (compose.yaml + compose.override.yaml)
+        run: docker compose config --quiet
+
+      - name: Validate prod configuration (compose.yaml + compose.prod.yaml)
+        run: docker compose -f compose.yaml -f compose.prod.yaml config --quiet
+
+      - name: Prod configuration must fail without secrets
+        run: |
+          if env -u DB_PASSWORD -u JWT_SECRET -u JWT_REFRESH_SECRET \
+            docker compose -f compose.yaml -f compose.prod.yaml config --quiet; then
+            echo "::error::compose.prod.yaml rendered without its mandatory secrets"
+            exit 1
+          fi
+
+  # Builds the dev and prod targets of both images (4 builds in parallel).
+  # Images are not published.
   build-images:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+        target: [dev, prod]
+    name: build-images (${{ matrix.service }}, ${{ matrix.target }})
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,22 +55,15 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build backend image without publishing
+      - name: Build ${{ matrix.service }} image (target ${{ matrix.target }}) without publishing
         uses: docker/build-push-action@v6
         with:
+          # Build context is the repository root (npm workspaces), as in compose.yaml.
           context: .
-          file: ./backend/Dockerfile
-          tags: time-manager-backend:ci
+          file: ./${{ matrix.service }}/Dockerfile
+          target: ${{ matrix.target }}
+          tags: time-manager-${{ matrix.service }}:ci-${{ matrix.target }}
           push: false
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
-
-      - name: Build frontend image without publishing
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./frontend/Dockerfile
-          tags: time-manager-frontend:ci
-          push: false
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
+          # One GitHub Actions cache scope per image and target.
+          cache-from: type=gha,scope=${{ matrix.service }}-${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}-${{ matrix.target }}
