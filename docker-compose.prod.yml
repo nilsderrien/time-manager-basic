@@ -32,6 +32,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-timemanager_demo}
       DB_NAME: ${DB_NAME:-timemanager}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Empty by default: the frontend reaches the API through the same-origin
+      # nginx proxy, so no cross-origin access is needed.
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       JWT_SECRET: ${JWT_SECRET:-demo_jwt_secret_a_changer}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-demo_refresh_secret_a_changer}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
