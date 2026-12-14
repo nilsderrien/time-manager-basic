@@ -27,8 +27,9 @@ seeders dans `SequelizeData` : chacun ne s'exécute qu'une fois par base.
 
 Rien à faire : au démarrage, le conteneur backend applique les migrations en
 attente, puis charge le jeu de données de développement si
-`NODE_ENV=development`. En production (`docker-compose.prod.yml`), seules les
-migrations sont appliquées.
+`NODE_ENV=development` (overlay dev `compose.override.yaml`). En production
+(`compose.prod.yaml`), seules les migrations sont appliquées. En dev, PostgreSQL
+est publié sur le port `DB_PORT` de l'hôte pour les outils locaux.
 
 > **Base créée avec l'ancien `init.sql`** : elle n'a pas de table
 > `SequelizeMeta` et la première migration échouera (`type "user_role" already
