@@ -6,10 +6,13 @@ export const LateJustificationStatusSchema = z.enum([
   'rejected',
 ]);
 
+// Mirrors the PostgreSQL enum leave_request_status ("cancelled" = withdrawn
+// by its author, added by migration 202612140006-fix-schema-gaps).
 export const LeaveRequestStatusSchema = z.enum([
   'pending',
   'approved',
   'rejected',
+  'cancelled',
 ]);
 
 export const AuditLogGravitySchema = z.enum([

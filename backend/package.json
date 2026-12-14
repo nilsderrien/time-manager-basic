@@ -18,7 +18,14 @@
 		"lint": "biome lint .",
 		"format": "biome format --write .",
 		"format:check": "biome format .",
-		"check": "npm run typecheck && biome check ."
+		"check": "npm run typecheck && biome check .",
+		"db:migrate": "tsx src/infrastructure/sequelize/cli.ts migrate",
+		"db:migrate:status": "tsx src/infrastructure/sequelize/cli.ts migrate:status",
+		"db:migrate:undo": "tsx src/infrastructure/sequelize/cli.ts migrate:undo",
+		"db:migrate:undo:all": "tsx src/infrastructure/sequelize/cli.ts migrate:undo:all",
+		"db:seed": "tsx src/infrastructure/sequelize/cli.ts seed",
+		"db:seed:undo": "tsx src/infrastructure/sequelize/cli.ts seed:undo:all",
+		"db:reset": "tsx src/infrastructure/sequelize/cli.ts reset"
 	},
 	"keywords": [],
 	"author": "",
@@ -33,8 +40,10 @@
 		"pg": "^8.23.1",
 		"pino": "^10.4.0",
 		"pino-http": "^11.0.0",
+		"sequelize": "^6.37.8",
 		"swagger-jsdoc": "^6.3.0",
 		"swagger-ui-express": "^5.0.1",
+		"umzug": "^3.8.3",
 		"zod": "^4.6.5"
 	},
 	"devDependencies": {

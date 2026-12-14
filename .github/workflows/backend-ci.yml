@@ -48,6 +48,7 @@ jobs:
       DB_USER: ci
       DB_PASSWORD: ci
       DB_NAME: ci
+      NODE_ENV: test
     services:
       postgres:
         image: postgres:16-alpine
@@ -77,14 +78,6 @@ jobs:
           done
           pg_isready -h localhost -U ci -d ci
 
-      - name: Initialize PostgreSQL schema
-        env:
-          PGPASSWORD: ci
-        run: |
-          echo "::group::Initialize PostgreSQL schema"
-          psql -h localhost -U ci -d ci -f "$GITHUB_WORKSPACE/database/init.sql"
-          echo "::endgroup::"
-
       - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -101,6 +94,19 @@ jobs:
 
       - name: Build shared contracts
         run: npm run build --prefix shared/contracts
+
+      # The schema is created by the Sequelize migrations (no SQL init file).
+      # Migrating up, down to an empty schema and up again proves that every
+      # migration is reversible before the tests run on the final schema.
+      - name: Run database migrations (up, undo all, up)
+        working-directory: backend
+        run: |
+          echo "::group::Database migrations"
+          npm run db:migrate
+          npm run db:migrate:undo:all
+          npm run db:migrate
+          npm run db:migrate:status
+          echo "::endgroup::"
 
       - name: Run backend tests with coverage
         working-directory: backend

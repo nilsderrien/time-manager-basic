@@ -11,7 +11,9 @@ COPY --chown=node:node backend ./backend
 COPY --chown=node:node shared/contracts ./shared/contracts
 WORKDIR /app/backend
 EXPOSE 3000
-CMD ["npm", "run", "dev"]
+# Apply pending migrations, load the development dataset (only when
+# NODE_ENV=development; seeders run once per database), then start the API.
+CMD ["sh", "-c", "npm run db:migrate && if [ \"$NODE_ENV\" = development ]; then npm run db:seed; fi && exec npm run dev"]
 
 FROM base AS build
 COPY backend ./backend
@@ -29,4 +31,5 @@ RUN npm ci --omit=dev
 COPY --from=build /app/backend/dist ./backend/dist
 COPY --from=build /app/shared/contracts/dist ./shared/contracts/dist
 EXPOSE 3000
-CMD ["node", "backend/dist/server.js"]
+# Apply pending migrations before starting the API (never seeds in production).
+CMD ["sh", "-c", "node backend/dist/infrastructure/sequelize/cli.js migrate && exec node backend/dist/server.js"]

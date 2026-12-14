@@ -1,9 +1,16 @@
+/**
+ * Tests of GET /api/health/db with stubbed probes, plus a check against a real
+ * migrated database when DB_HOST is set (see tests/db/models.test.ts).
+ */
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
 import { createApp } from "../../src/app.js";
-import { checkDatabase, pool } from "../../src/db/pool.js";
+import {
+	checkDatabase,
+	sequelize,
+} from "../../src/infrastructure/sequelize/sequelize.js";
 
 async function get(server: Server, path: string) {
 	const { port } = server.address() as AddressInfo;
@@ -41,14 +48,18 @@ describe("GET /api/health/db", () => {
 });
 
 describe("real database access", { skip: !process.env.DB_HOST }, () => {
-	after(() => pool.end());
+	after(() => sequelize.close());
 
-	it("answers SELECT 1 and has the schema loaded", async () => {
+	it("answers SELECT 1 and has the migrated schema", async () => {
 		await checkDatabase();
-		const { rows } = await pool.query(
+		const [rows] = await sequelize.query(
 			"SELECT to_regclass('public.users') AS users, to_regclass('public.leave_requests') AS leave_requests",
 		);
-		assert.ok(rows[0].users);
-		assert.ok(rows[0].leave_requests);
+		const [row] = rows as Array<{
+			users: string | null;
+			leave_requests: string | null;
+		}>;
+		assert.ok(row?.users);
+		assert.ok(row?.leave_requests);
 	});
 });
