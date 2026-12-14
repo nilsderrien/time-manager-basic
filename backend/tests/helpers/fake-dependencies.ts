@@ -71,7 +71,10 @@ export function createFakeDependencies(
 ): AppDependencies {
 	const users = fakeUserRepository();
 	const tokens = {
-		issueAccessToken: () => "fake-access-token",
+		issueAccessToken: () => ({
+			token: "fake-access-token",
+			expiresInSeconds: 900,
+		}),
 		verifyAccessToken: (token: string) => {
 			const user = Object.values(FAKE_USERS).find(
 				(candidate) => fakeTokenFor(candidate.role) === token,

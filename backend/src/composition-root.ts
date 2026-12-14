@@ -5,7 +5,7 @@
  * Tests can call `createApp` with their own dependencies to replace any
  * adapter with a fake, without touching the HTTP layer.
  */
-import { getJwtSecret } from "./config/auth.js";
+import { getJwtSecret, loadSessionConfig } from "./config/auth.js";
 import { createJwtTokenIssuer } from "./infrastructure/security/jwt-token-issuer.js";
 import { scryptPasswordHasher } from "./infrastructure/security/password.js";
 import { SequelizeAuditLogRepository } from "./infrastructure/sequelize/repositories/sequelize-audit-log.repository.js";
@@ -25,8 +25,13 @@ export interface AppDependencies {
 
 /** Wires the production adapters into the use cases. */
 export function createDependencies(): AppDependencies {
+	// Session lifetimes (JWT_ACCESS_TTL...), already validated at startup.
+	const session = loadSessionConfig();
 	const users = new SequelizeUserRepository();
-	const tokens = createJwtTokenIssuer(() => getJwtSecret());
+	const tokens = createJwtTokenIssuer(
+		() => getJwtSecret(),
+		session.accessTokenTtlSeconds,
+	);
 	const audit = new AuditService(new SequelizeAuditLogRepository());
 
 	return {

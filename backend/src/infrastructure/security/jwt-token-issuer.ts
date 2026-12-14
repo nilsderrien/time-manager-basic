@@ -6,8 +6,8 @@
  * string per RFC 7519) and `role`. The verifier pins the algorithm, so a
  * token signed with "none" or another algorithm is rejected.
  *
- * Temporary lifetime (8h), kept from the original login: short-lived access
- * tokens with refresh tokens replace it in Phase 3 of the backend plan.
+ * Access tokens are short-lived (15 minutes by default, JWT_ACCESS_TTL, see
+ * config/auth.ts): the session is renewed with the refresh token cookie.
  */
 import jwt from "jsonwebtoken";
 import { USER_ROLES, type UserRole } from "../../domain/entities/user.js";
@@ -16,9 +16,6 @@ import type {
 	AccessTokenVerifier,
 	TokenIssuer,
 } from "../../domain/services/token-issuer.js";
-
-/** Lifetime of the issued access tokens. */
-const ACCESS_TOKEN_TTL = "8h";
 
 /** The only signing algorithm accepted when verifying. */
 const ALGORITHM = "HS256";
@@ -34,16 +31,19 @@ function isUserRole(value: unknown): value is UserRole {
  * @param getSecret Returns the signing secret. It is read at signing time so
  *   tests can set `JWT_SECRET` after the application has been built; the
  *   startup check in config/auth.ts guarantees it exists in production.
+ * @param ttlSeconds Lifetime of the issued access tokens, in seconds.
  */
 export function createJwtTokenIssuer(
 	getSecret: () => string,
+	ttlSeconds: number,
 ): TokenIssuer & AccessTokenVerifier {
 	return {
 		issueAccessToken({ userId, role }) {
-			return jwt.sign({ sub: String(userId), role }, getSecret(), {
+			const token = jwt.sign({ sub: String(userId), role }, getSecret(), {
 				algorithm: ALGORITHM,
-				expiresIn: ACCESS_TOKEN_TTL,
+				expiresIn: ttlSeconds,
 			});
+			return { token, expiresInSeconds: ttlSeconds };
 		},
 
 		verifyAccessToken(token): AccessTokenSubject | null {

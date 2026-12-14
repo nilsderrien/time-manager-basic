@@ -44,7 +44,12 @@ describe("login routes", () => {
 					verify: async (password, hash) =>
 						hash === "hash" && password === "secret",
 				},
-				tokens: { issueAccessToken: () => "signed-token" },
+				tokens: {
+					issueAccessToken: () => ({
+						token: "signed-token",
+						expiresInSeconds: 900,
+					}),
+				},
 				audit: { record: async () => {} },
 			}),
 			authenticate: new AuthenticateAccessTokenQuery({

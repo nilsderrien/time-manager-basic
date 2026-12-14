@@ -21,7 +21,14 @@ import { errorHandler } from "../../src/middlewares/error-handler.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 
 const SECRET = "unit-test-secret";
-const tokens = createJwtTokenIssuer(() => SECRET);
+/** Access token lifetime used by these tests (15 minutes). */
+const TTL_SECONDS = 900;
+const tokens = createJwtTokenIssuer(() => SECRET, TTL_SECONDS);
+
+/** Signs an access token for `userId` and returns only the JWT string. */
+function signFor(userId: number, role: SessionUser["role"]): string {
+	return tokens.issueAccessToken({ userId, role }).token;
+}
 
 const ALICE: SessionUser = {
 	id: 7,
@@ -44,18 +51,29 @@ function usersWith(...accounts: SessionUser[]): UserRepository {
 
 describe("JWT access token verifier", () => {
 	it("round-trips the subject of an issued token", () => {
-		const token = tokens.issueAccessToken({ userId: 7, role: "admin" });
+		const token = signFor(7, "admin");
 		assert.deepEqual(tokens.verifyAccessToken(token), {
 			userId: 7,
 			role: "admin",
 		});
 	});
 
+	it("issues tokens living exactly the configured lifetime", () => {
+		const issued = tokens.issueAccessToken({ userId: 7, role: "admin" });
+		assert.equal(issued.expiresInSeconds, TTL_SECONDS);
+		// exp - iat is the lifetime written in the JWT itself.
+		const claims = jwt.decode(issued.token) as { iat: number; exp: number };
+		assert.equal(claims.exp - claims.iat, TTL_SECONDS);
+	});
+
 	it("rejects a token signed with another secret", () => {
-		const forged = createJwtTokenIssuer(() => "other").issueAccessToken({
+		const forged = createJwtTokenIssuer(
+			() => "other",
+			TTL_SECONDS,
+		).issueAccessToken({
 			userId: 7,
 			role: "admin",
-		});
+		}).token;
 		assert.equal(tokens.verifyAccessToken(forged), null);
 	});
 
@@ -108,7 +126,7 @@ describe("AuthenticateAccessTokenQuery", () => {
 			users: usersWith(ALICE),
 		});
 		// The token still says "employee": the database role wins.
-		const token = tokens.issueAccessToken({ userId: 7, role: "employee" });
+		const token = signFor(7, "employee");
 		assert.deepEqual(await query.execute(token), ALICE);
 	});
 
@@ -117,7 +135,7 @@ describe("AuthenticateAccessTokenQuery", () => {
 			tokens,
 			users: usersWith(),
 		});
-		const token = tokens.issueAccessToken({ userId: 7, role: "manager" });
+		const token = signFor(7, "manager");
 		await assert.rejects(query.execute(token), {
 			kind: "unauthorized",
 			code: "UNAUTHORIZED",
@@ -179,14 +197,14 @@ describe("requireAuth middleware", () => {
 	}
 
 	it("attaches the authenticated user for a valid token", async () => {
-		const token = tokens.issueAccessToken({ userId: 7, role: "manager" });
+		const token = signFor(7, "manager");
 		const response = await get("/protected", `Bearer ${token}`);
 		assert.equal(response.status, 200);
 		assert.deepEqual(response.body, ALICE);
 	});
 
 	it("answers the same generic 401 without, or with a bad, token", async () => {
-		const unknown = tokens.issueAccessToken({ userId: 99, role: "admin" });
+		const unknown = signFor(99, "admin");
 		for (const header of [
 			undefined,
 			"Basic abc",

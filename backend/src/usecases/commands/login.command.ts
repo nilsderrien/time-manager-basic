@@ -12,8 +12,8 @@
  * alike, so both paths cost one insert and keep similar response times. The
  * attempted email and the password are never recorded.
  *
- * Temporary contract (`{ token, role }`, 8h token): access and refresh tokens
- * arrive in Phase 3 of the backend plan.
+ * Temporary contract (`{ token, role }`): the refresh token cookie and the
+ * `{ access_token, user }` response arrive with the next Phase 3 commits.
  */
 import { AUDIT_ACTIONS, type AuditTrail } from "../../domain/audit.js";
 import type { UserRole } from "../../domain/entities/user.js";
@@ -75,7 +75,10 @@ export class LoginCommand {
 			});
 		}
 
-		const token = tokens.issueAccessToken({ userId: user.id, role: user.role });
+		const { token } = tokens.issueAccessToken({
+			userId: user.id,
+			role: user.role,
+		});
 		await audit.record({
 			action: AUDIT_ACTIONS.loginSucceeded,
 			message: "Connexion réussie",

@@ -11,9 +11,16 @@ export interface AccessTokenSubject {
 	role: UserRole;
 }
 
+/** A freshly signed access token and its lifetime. */
+export interface IssuedAccessToken {
+	token: string;
+	/** Lifetime in seconds (the `expires_in` returned to the client). */
+	expiresInSeconds: number;
+}
+
 export interface TokenIssuer {
 	/** Issues a signed access token for the given user. */
-	issueAccessToken(subject: AccessTokenSubject): string;
+	issueAccessToken(subject: AccessTokenSubject): IssuedAccessToken;
 }
 
 export interface AccessTokenVerifier {

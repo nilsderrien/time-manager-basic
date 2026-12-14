@@ -43,8 +43,10 @@ function memoryAudit(entries: AuditEntry[]): AuditTrail {
 }
 
 const tokens = {
-	issueAccessToken: ({ userId, role }: { userId: number; role: string }) =>
-		`token-${userId}-${role}`,
+	issueAccessToken: ({ userId, role }: { userId: number; role: string }) => ({
+		token: `token-${userId}-${role}`,
+		expiresInSeconds: 900,
+	}),
 };
 
 /** Builds the command for one account, with recording fakes. */
