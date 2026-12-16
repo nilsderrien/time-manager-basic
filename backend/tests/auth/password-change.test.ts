@@ -125,7 +125,7 @@ describe("password change on the database", databaseSuite, () => {
 		const client = await authenticate(server, user);
 
 		const response = await changePassword(client, {
-			current_password: "Wrong-Pass-123",
+			current_password: "Wrong-Pass-123", // gitleaks:allow (test fixture)
 			new_password: NEW_PASSWORD,
 		});
 		assert.equal(response.status, 401);
