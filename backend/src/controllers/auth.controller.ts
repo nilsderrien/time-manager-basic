@@ -10,9 +10,13 @@
  * cache keeps a token, and the refresh token only travels in its cookie
  * (see refresh-cookie.ts).
  */
-import type { LoginRequest } from "@time-manager/contracts/auth";
+import type {
+	ChangePasswordRequest,
+	LoginRequest,
+} from "@time-manager/contracts/auth";
 import type { RequestHandler, Response } from "express";
 import { getAuthenticatedUser } from "../middlewares/authenticate.js";
+import type { ChangePasswordCommand } from "../usecases/commands/change-password.command.js";
 import type { LoginCommand } from "../usecases/commands/login.command.js";
 import type { LogoutCommand } from "../usecases/commands/logout.command.js";
 import type { LogoutAllCommand } from "../usecases/commands/logout-all.command.js";
@@ -35,6 +39,7 @@ export interface AuthUseCases {
 	refreshSession: RefreshSessionCommand;
 	logout: LogoutCommand;
 	logoutAll: LogoutAllCommand;
+	changePassword: ChangePasswordCommand;
 }
 
 /** Forbids any cache from storing a response that contains a token. */
@@ -53,6 +58,7 @@ export function createAuthController(
 		refreshSession,
 		logout: logoutCommand,
 		logoutAll: logoutAllCommand,
+		changePassword: changePasswordCommand,
 	}: AuthUseCases,
 	cookie: RefreshCookieConfig,
 ) {
@@ -128,5 +134,21 @@ export function createAuthController(
 		response.json(toSessionUserDto(getAuthenticatedUser(request)));
 	};
 
-	return { login, refresh, logout, logoutAll, me };
+	/**
+	 * PATCH /api/auth/password (after requireAuth and the body validation):
+	 * replaces the password and revokes the other sessions. The refresh
+	 * cookie identifies the session to keep; it is left untouched.
+	 */
+	const changePassword: RequestHandler = async (request, response) => {
+		const body = request.body as ChangePasswordRequest;
+		await changePasswordCommand.execute({
+			user: getAuthenticatedUser(request),
+			currentPassword: body.current_password,
+			newPassword: body.new_password,
+			refreshToken: readRefreshCookie(request),
+		});
+		response.status(204).end();
+	};
+
+	return { login, refresh, logout, logoutAll, me, changePassword };
 }

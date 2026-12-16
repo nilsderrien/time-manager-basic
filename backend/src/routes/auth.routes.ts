@@ -6,7 +6,10 @@
  * it will be removed (Phase 11). Both answer `{ access_token, user }` (plus
  * the deprecated `token` and `role`) and set the refresh token cookie.
  */
-import { LoginRequestSchema } from "@time-manager/contracts/auth";
+import {
+	ChangePasswordRequestSchema,
+	LoginRequestSchema,
+} from "@time-manager/contracts/auth";
 import { type RequestHandler, Router } from "express";
 import type { createAuthController } from "../controllers/auth.controller.js";
 import { validateBody } from "../middlewares/validate-request.js";
@@ -196,6 +199,49 @@ export function createAuthRouter(
 	 *         $ref: '#/components/responses/Unauthorized'
 	 */
 	router.get("/auth/me", requireAuth, controller.me);
+
+	/**
+	 * @openapi
+	 * /api/auth/password:
+	 *   patch:
+	 *     tags: [Authentification]
+	 *     summary: Change le mot de passe de l'utilisateur connecté
+	 *     description: >-
+	 *       Exige le mot de passe actuel. Le nouveau doit respecter la
+	 *       politique (12 à 128 caractères, au moins une minuscule, une
+	 *       majuscule, un chiffre et un caractère spécial) et être différent
+	 *       de l'actuel. Remet must_change_password à false. Révoque toutes
+	 *       les autres sessions (refresh tokens) ; la session du cookie
+	 *       refresh_token est conservée, ou révoquée elle aussi si le cookie
+	 *       est absent ou invalide.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             $ref: '#/components/schemas/ChangePasswordRequest'
+	 *     responses:
+	 *       204:
+	 *         description: Mot de passe modifié, autres sessions révoquées
+	 *       400:
+	 *         $ref: '#/components/responses/InvalidPassword'
+	 *       401:
+	 *         description: >-
+	 *           Token absent, invalide ou expiré (UNAUTHORIZED), ou mot de
+	 *           passe actuel incorrect (INVALID_CURRENT_PASSWORD)
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/Error'
+	 */
+	router.patch(
+		"/auth/password",
+		requireAuth,
+		validateBody(ChangePasswordRequestSchema),
+		controller.changePassword,
+	);
 
 	return router;
 }
