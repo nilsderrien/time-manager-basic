@@ -2,7 +2,8 @@
  * Integration tests of the session routes with the production wiring
  * against the migrated test database (skipped unless DB_HOST and
  * NODE_ENV=test are set): refresh token rotation through the cookie, reuse
- * detection revoking the whole family, and the audit trail.
+ * detection revoking the whole family, logout, logout-all, /auth/me and the
+ * audit trail.
  */
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
@@ -122,6 +123,97 @@ describe("session routes on the database", databaseSuite, () => {
 				await RefreshToken.count({ where: { revoked_at: null } }),
 				0,
 			);
+		});
+	});
+
+	describe("POST /api/auth/logout", () => {
+		it("revokes the current session only and audits it", async () => {
+			const user = await createTestUser();
+			const client = await authenticate(server, user);
+			const otherDevice = await authenticate(server, user);
+
+			const response = await server.request("POST", "/api/auth/logout", {
+				headers: refreshCookieHeader(client.refreshToken),
+			});
+			assert.equal(response.status, 204);
+			assert.match(
+				response.headers.getSetCookie()[0] ?? "",
+				/^refresh_token=;/,
+			);
+
+			assert.equal((await refresh(client.refreshToken)).status, 401);
+			assert.equal((await refresh(otherDevice.refreshToken)).status, 200);
+			const audit = await AuditLog.findOne({
+				where: { action: "auth.logout.succeeded" },
+			});
+			assert.equal(audit?.actor_user_id, user.id);
+		});
+
+		it("does not count a refresh after logout as a reuse of a rotated token", async () => {
+			const client = await authenticate(server, await createTestUser());
+			await server.request("POST", "/api/auth/logout", {
+				headers: refreshCookieHeader(client.refreshToken),
+			});
+
+			assert.equal((await refresh(client.refreshToken)).status, 401);
+			// The replay is still journaled: the token was revoked.
+			assert.equal(
+				await AuditLog.count({ where: { action: "auth.refresh.reused" } }),
+				1,
+			);
+		});
+	});
+
+	describe("POST /api/auth/logout-all", () => {
+		it("revokes every session of the user only and audits it", async () => {
+			const user = await createTestUser();
+			const first = await authenticate(server, user);
+			const second = await authenticate(server, user);
+			const other = await authenticate(server, await createTestUser());
+
+			const response = await first.post("/api/auth/logout-all");
+			assert.equal(response.status, 204);
+
+			assert.equal((await refresh(first.refreshToken)).status, 401);
+			assert.equal((await refresh(second.refreshToken)).status, 401);
+			assert.equal((await refresh(other.refreshToken)).status, 200);
+			const audit = await AuditLog.findOne({
+				where: { action: "auth.logout_all.succeeded" },
+			});
+			assert.equal(audit?.actor_user_id, user.id);
+			assert.deepEqual(audit?.changes, { revoked_count: 2 });
+		});
+
+		it("answers 401 without access token", async () => {
+			const response = await server.request("POST", "/api/auth/logout-all");
+			assert.equal(response.status, 401);
+		});
+	});
+
+	describe("GET /api/auth/me", () => {
+		it("returns the current identity, re-read from the database", async () => {
+			const user = await createTestUser({
+				role: "manager",
+				mustChangePassword: true,
+			});
+			const client = await authenticate(server, user);
+			await user.update({ role: "employee" });
+
+			const response = await client.get("/api/auth/me");
+			assert.equal(response.status, 200);
+			assert.deepEqual(response.body, {
+				id: user.id,
+				first_name: user.first_name,
+				last_name: user.last_name,
+				email: user.email,
+				role: "employee",
+				must_change_password: true,
+			});
+		});
+
+		it("answers 401 without access token", async () => {
+			const response = await server.request("GET", "/api/auth/me");
+			assert.equal(response.status, 401);
 		});
 	});
 });

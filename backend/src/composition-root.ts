@@ -19,6 +19,8 @@ import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 import { SequelizeTransactionManager } from "./infrastructure/sequelize/transaction-manager.js";
 import { LoginCommand } from "./usecases/commands/login.command.js";
+import { LogoutCommand } from "./usecases/commands/logout.command.js";
+import { LogoutAllCommand } from "./usecases/commands/logout-all.command.js";
 import { RefreshSessionCommand } from "./usecases/commands/refresh-session.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "./usecases/queries/list-active-users.query.js";
@@ -30,6 +32,10 @@ export interface AppDependencies {
 	login: LoginCommand;
 	/** Rotates the refresh token cookie (POST /api/auth/refresh). */
 	refreshSession: RefreshSessionCommand;
+	/** Revokes the session of the refresh cookie (POST /api/auth/logout). */
+	logout: LogoutCommand;
+	/** Revokes every session of a user (POST /api/auth/logout-all). */
+	logoutAll: LogoutAllCommand;
 	/** Resolves the user of an access token (used by requireAuth). */
 	authenticate: AuthenticateAccessTokenQuery;
 	listActiveUsers: ListActiveUsersQuery;
@@ -74,6 +80,17 @@ export function createDependencies(): AppDependencies {
 			users,
 			sessions,
 			transactions: new SequelizeTransactionManager(sequelize),
+			clock: systemClock,
+			audit,
+		}),
+		logout: new LogoutCommand({
+			refreshTokens,
+			opaqueTokens: cryptoOpaqueTokenGenerator,
+			clock: systemClock,
+			audit,
+		}),
+		logoutAll: new LogoutAllCommand({
+			refreshTokens,
 			clock: systemClock,
 			audit,
 		}),

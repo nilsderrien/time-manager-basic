@@ -38,6 +38,7 @@ export function createApiRouter({
 	router.use(
 		createAuthRouter(
 			createAuthController(dependencies, dependencies.refreshCookie),
+			requireAuth,
 		),
 	);
 	router.use(

@@ -12,9 +12,16 @@
  */
 import type { LoginRequest } from "@time-manager/contracts/auth";
 import type { RequestHandler, Response } from "express";
+import { getAuthenticatedUser } from "../middlewares/authenticate.js";
 import type { LoginCommand } from "../usecases/commands/login.command.js";
+import type { LogoutCommand } from "../usecases/commands/logout.command.js";
+import type { LogoutAllCommand } from "../usecases/commands/logout-all.command.js";
 import type { RefreshSessionCommand } from "../usecases/commands/refresh-session.command.js";
-import { toLoginResponseDto, toSessionResponseDto } from "./dto/session.dto.js";
+import {
+	toLoginResponseDto,
+	toSessionResponseDto,
+	toSessionUserDto,
+} from "./dto/session.dto.js";
 import {
 	clearRefreshCookie,
 	type RefreshCookieConfig,
@@ -26,6 +33,8 @@ import {
 export interface AuthUseCases {
 	login: LoginCommand;
 	refreshSession: RefreshSessionCommand;
+	logout: LogoutCommand;
+	logoutAll: LogoutAllCommand;
 }
 
 /** Forbids any cache from storing a response that contains a token. */
@@ -39,7 +48,12 @@ function noStore(response: Response): void {
  * @param cookie Settings of the refresh token cookie (Secure flag).
  */
 export function createAuthController(
-	{ login: loginCommand, refreshSession }: AuthUseCases,
+	{
+		login: loginCommand,
+		refreshSession,
+		logout: logoutCommand,
+		logoutAll: logoutAllCommand,
+	}: AuthUseCases,
 	cookie: RefreshCookieConfig,
 ) {
 	/**
@@ -84,5 +98,35 @@ export function createAuthController(
 		response.json(toSessionResponseDto(session));
 	};
 
-	return { login, refresh };
+	/**
+	 * POST /api/auth/logout: revokes the session of the refresh cookie and
+	 * clears the cookie. Always 204 (idempotent).
+	 */
+	const logout: RequestHandler = async (request, response) => {
+		await logoutCommand.execute(readRefreshCookie(request));
+		clearRefreshCookie(response, cookie);
+		response.status(204).end();
+	};
+
+	/**
+	 * POST /api/auth/logout-all (after requireAuth): revokes every session of
+	 * the authenticated user and clears the cookie of this one.
+	 */
+	const logoutAll: RequestHandler = async (request, response) => {
+		await logoutAllCommand.execute(getAuthenticatedUser(request));
+		clearRefreshCookie(response, cookie);
+		response.status(204).end();
+	};
+
+	/**
+	 * GET /api/auth/me (after requireAuth): the identity requireAuth has just
+	 * re-read from the database (AuthenticateAccessTokenQuery), so no other
+	 * use case is needed.
+	 */
+	const me: RequestHandler = (request, response) => {
+		noStore(response);
+		response.json(toSessionUserDto(getAuthenticatedUser(request)));
+	};
+
+	return { login, refresh, logout, logoutAll, me };
 }

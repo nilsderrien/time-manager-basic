@@ -12,6 +12,8 @@ import type { AppDependencies } from "../../src/composition-root.js";
 import type { SessionUser, UserRole } from "../../src/domain/entities/user.js";
 import type { UserRepository } from "../../src/domain/repositories/user.repository.js";
 import { LoginCommand } from "../../src/usecases/commands/login.command.js";
+import { LogoutCommand } from "../../src/usecases/commands/logout.command.js";
+import { LogoutAllCommand } from "../../src/usecases/commands/logout-all.command.js";
 import { RefreshSessionCommand } from "../../src/usecases/commands/refresh-session.command.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
@@ -100,6 +102,17 @@ export function createFakeDependencies(
 			users,
 			sessions,
 			transactions: immediateTransactions,
+			clock: time.clock,
+			audit: { record: async () => {} },
+		}),
+		logout: new LogoutCommand({
+			refreshTokens,
+			opaqueTokens,
+			clock: time.clock,
+			audit: { record: async () => {} },
+		}),
+		logoutAll: new LogoutAllCommand({
+			refreshTokens,
 			clock: time.clock,
 			audit: { record: async () => {} },
 		}),
