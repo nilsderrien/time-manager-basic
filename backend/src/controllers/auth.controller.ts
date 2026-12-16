@@ -13,15 +13,19 @@
 import type { LoginRequest } from "@time-manager/contracts/auth";
 import type { RequestHandler, Response } from "express";
 import type { LoginCommand } from "../usecases/commands/login.command.js";
-import { toLoginResponseDto } from "./dto/session.dto.js";
+import type { RefreshSessionCommand } from "../usecases/commands/refresh-session.command.js";
+import { toLoginResponseDto, toSessionResponseDto } from "./dto/session.dto.js";
 import {
+	clearRefreshCookie,
 	type RefreshCookieConfig,
+	readRefreshCookie,
 	setRefreshCookie,
 } from "./refresh-cookie.js";
 
 /** Use cases served by the authentication controller. */
 export interface AuthUseCases {
 	login: LoginCommand;
+	refreshSession: RefreshSessionCommand;
 }
 
 /** Forbids any cache from storing a response that contains a token. */
@@ -35,7 +39,7 @@ function noStore(response: Response): void {
  * @param cookie Settings of the refresh token cookie (Secure flag).
  */
 export function createAuthController(
-	{ login: loginCommand }: AuthUseCases,
+	{ login: loginCommand, refreshSession }: AuthUseCases,
 	cookie: RefreshCookieConfig,
 ) {
 	/**
@@ -56,5 +60,29 @@ export function createAuthController(
 		response.json(toLoginResponseDto(session));
 	};
 
-	return { login };
+	/**
+	 * POST /api/auth/refresh: rotates the refresh cookie and returns a new
+	 * access token. On failure the cookie is cleared, so a dead token is not
+	 * sent again, and the error goes to the error handler (401).
+	 */
+	const refresh: RequestHandler = async (request, response) => {
+		noStore(response);
+		let session: Awaited<ReturnType<RefreshSessionCommand["execute"]>>;
+		try {
+			session = await refreshSession.execute(readRefreshCookie(request));
+		} catch (error) {
+			clearRefreshCookie(response, cookie);
+			throw error;
+		}
+
+		setRefreshCookie(
+			response,
+			session.refreshToken,
+			session.refreshTokenExpiresAt,
+			cookie,
+		);
+		response.json(toSessionResponseDto(session));
+	};
+
+	return { login, refresh };
 }

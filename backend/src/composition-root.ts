@@ -16,7 +16,10 @@ import { scryptPasswordHasher } from "./infrastructure/security/password.js";
 import { SequelizeAuditLogRepository } from "./infrastructure/sequelize/repositories/sequelize-audit-log.repository.js";
 import { SequelizeRefreshTokenRepository } from "./infrastructure/sequelize/repositories/sequelize-refresh-token.repository.js";
 import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories/sequelize-user.repository.js";
+import { sequelize } from "./infrastructure/sequelize/sequelize.js";
+import { SequelizeTransactionManager } from "./infrastructure/sequelize/transaction-manager.js";
 import { LoginCommand } from "./usecases/commands/login.command.js";
+import { RefreshSessionCommand } from "./usecases/commands/refresh-session.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "./usecases/queries/list-active-users.query.js";
 import { AuditService } from "./usecases/services/audit.service.js";
@@ -25,6 +28,8 @@ import { SessionIssuer } from "./usecases/services/session-issuer.service.js";
 /** The use cases exposed to the HTTP layer. */
 export interface AppDependencies {
 	login: LoginCommand;
+	/** Rotates the refresh token cookie (POST /api/auth/refresh). */
+	refreshSession: RefreshSessionCommand;
 	/** Resolves the user of an access token (used by requireAuth). */
 	authenticate: AuthenticateAccessTokenQuery;
 	listActiveUsers: ListActiveUsersQuery;
@@ -61,6 +66,15 @@ export function createDependencies(): AppDependencies {
 			users,
 			passwords: scryptPasswordHasher,
 			sessions,
+			audit,
+		}),
+		refreshSession: new RefreshSessionCommand({
+			refreshTokens,
+			opaqueTokens: cryptoOpaqueTokenGenerator,
+			users,
+			sessions,
+			transactions: new SequelizeTransactionManager(sequelize),
+			clock: systemClock,
 			audit,
 		}),
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),

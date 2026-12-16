@@ -102,5 +102,35 @@ export function createAuthRouter(
 	 */
 	router.post("/login", ...login);
 
+	/**
+	 * @openapi
+	 * /api/auth/refresh:
+	 *   post:
+	 *     tags: [Authentification]
+	 *     summary: Renouvelle la session à partir du cookie refresh_token
+	 *     description: >-
+	 *       Rotation : le refresh token présenté est révoqué et remplacé par un
+	 *       nouveau (nouveau cookie). Présenter un refresh token déjà révoqué
+	 *       (réutilisation) révoque toute la session et est journalisé.
+	 *       Aucun corps de requête.
+	 *     security:
+	 *       - refreshCookie: []
+	 *     responses:
+	 *       200:
+	 *         description: Nouvel access token, identité et nouveau cookie refresh_token
+	 *         headers:
+	 *           Set-Cookie:
+	 *             description: Nouveau cookie refresh_token
+	 *             schema:
+	 *               type: string
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/SessionResponse'
+	 *       401:
+	 *         $ref: '#/components/responses/InvalidRefreshToken'
+	 */
+	router.post("/auth/refresh", controller.refresh);
+
 	return router;
 }
