@@ -22,9 +22,17 @@ export interface RequestOptions {
 	/** Access token sent as `Authorization: Bearer <token>`. */
 	token?: string;
 	headers?: Record<string, string>;
+	/**
+	 * "manual" returns a 3xx response as is instead of following it (the
+	 * Microsoft sign-in redirects, KAN-38). Follows redirects by default.
+	 */
+	redirect?: "follow" | "manual";
 }
 
-/** A decoded response: status, headers and parsed JSON body (if any). */
+/**
+ * A decoded response: status, headers and body (parsed when JSON, raw text
+ * otherwise, undefined when empty).
+ */
 export interface TestResponse {
 	status: number;
 	headers: Headers;
@@ -43,12 +51,12 @@ export interface TestServer {
 	close(): Promise<void>;
 }
 
-/** Sends one request and parses the JSON answer (204 has no body). */
+/** Sends one request and decodes the answer (204 has no body). */
 async function send(
 	baseUrl: string,
 	method: HttpMethod,
 	path: string,
-	{ body, token, headers = {} }: RequestOptions = {},
+	{ body, token, headers = {}, redirect = "follow" }: RequestOptions = {},
 ): Promise<TestResponse> {
 	const response = await fetch(`${baseUrl}${path}`, {
 		method,
@@ -58,12 +66,14 @@ async function send(
 			...headers,
 		},
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
+		redirect,
 	});
 	const text = await response.text();
+	const isJson = /json/.test(response.headers.get("content-type") ?? "");
 	return {
 		status: response.status,
 		headers: response.headers,
-		body: text.length > 0 ? JSON.parse(text) : undefined,
+		body: text.length === 0 ? undefined : isJson ? JSON.parse(text) : text,
 	};
 }
 
