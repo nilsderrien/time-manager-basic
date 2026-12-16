@@ -145,6 +145,20 @@ const resetPasswordRequestSchema = {
 	},
 };
 
+/** Body of GET /api/auth/microsoft/link (MicrosoftAuthorizationResponseSchema). */
+const microsoftAuthorizationResponseSchema = {
+	type: "object",
+	required: ["authorization_url"],
+	properties: {
+		authorization_url: {
+			type: "string",
+			format: "uri",
+			description:
+				"URL Microsoft vers laquelle naviguer (window.location.assign)",
+		},
+	},
+};
+
 /** Error response with the given description, in the API error format. */
 function errorResponse(description: string) {
 	return {
@@ -187,6 +201,7 @@ const swaggerDefinition = {
 			ChangePasswordRequest: changePasswordRequestSchema,
 			ForgotPasswordRequest: forgotPasswordRequestSchema,
 			ResetPasswordRequest: resetPasswordRequestSchema,
+			MicrosoftAuthorizationResponse: microsoftAuthorizationResponseSchema,
 		},
 		responses: {
 			Unauthorized: errorResponse(
@@ -200,6 +215,9 @@ const swaggerDefinition = {
 			),
 			InvalidRefreshToken: errorResponse(
 				"Cookie refresh absent, invalide, expiré, révoqué ou réutilisé",
+			),
+			OAuthNotConfigured: errorResponse(
+				"Connexion Microsoft non configurée : MICROSOFT_CLIENT_ID, MICROSOFT_CLIENT_SECRET ou MICROSOFT_TENANT_ID absent (OAUTH_NOT_CONFIGURED)",
 			),
 		},
 	},

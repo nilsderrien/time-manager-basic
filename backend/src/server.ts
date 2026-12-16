@@ -10,6 +10,7 @@ import "dotenv/config";
 import { createApp } from "./app.js";
 import { assertAuthConfig } from "./config/auth.js";
 import { logger } from "./config/logger.js";
+import { assertMicrosoftConfig } from "./config/microsoft.js";
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 
 const server = await startServer().catch((error: unknown) => {
@@ -19,13 +20,18 @@ const server = await startServer().catch((error: unknown) => {
 });
 
 /**
- * Validates the configuration (secrets, CORS origins, PORT), builds the
- * application and starts listening. A missing secret is fatal in production
- * and only reported in development; an invalid CORS origin is always fatal.
+ * Validates the configuration (secrets, Microsoft sign-in, CORS origins,
+ * PORT), builds the application and starts listening. A missing secret is
+ * fatal in production and only reported in development; an invalid CORS
+ * origin or a malformed Microsoft setting is always fatal.
  */
 async function startServer() {
 	for (const problem of assertAuthConfig()) {
 		logger.warn({ problem }, "Incomplete authentication configuration");
+	}
+	// Optional Microsoft sign-in: a partial configuration is only a warning.
+	for (const problem of assertMicrosoftConfig()) {
+		logger.warn({ problem }, "Incomplete Microsoft sign-in configuration");
 	}
 
 	const app = createApp();
