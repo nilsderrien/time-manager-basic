@@ -1,7 +1,8 @@
 /**
  * Unit tests of the authentication chain without a database: the JWT
  * verifier, the AuthenticateAccessTokenQuery use case (in-memory fakes) and
- * the `requireAuth` middleware mounted on a minimal Express application.
+ * the `requireAuth` middleware mounted on a minimal Express application,
+ * including its temporary password guard (KAN-39).
  */
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
@@ -37,6 +38,14 @@ const ALICE: SessionUser = {
 	email: "alice@test.local",
 	role: "manager",
 	must_change_password: false,
+};
+
+/** Same account, still holding a temporary password. */
+const BOB: SessionUser = {
+	...ALICE,
+	id: 8,
+	email: "bob@test.local",
+	must_change_password: true,
 };
 
 /** Repository fake that only knows the given active accounts. */
@@ -168,12 +177,22 @@ describe("requireAuth middleware", () => {
 
 	before(async () => {
 		const app = express();
-		const requireAuth = createRequireAuth(
-			new AuthenticateAccessTokenQuery({ tokens, users: usersWith(ALICE) }),
-		);
+		const authenticate = new AuthenticateAccessTokenQuery({
+			tokens,
+			users: usersWith(ALICE, BOB),
+		});
+		const requireAuth = createRequireAuth(authenticate);
 		app.get("/protected", requireAuth, (request, response) => {
 			response.json(getAuthenticatedUser(request));
 		});
+		// Route open to a user who must still change his password.
+		app.get(
+			"/password-change-allowed",
+			createRequireAuth(authenticate, { allowPasswordChangeRequired: true }),
+			(request, response) => {
+				response.json(getAuthenticatedUser(request));
+			},
+		);
 		// A handler that forgot requireAuth must fail, never serve anonymously.
 		app.get("/forgotten", (request, response) => {
 			response.json(getAuthenticatedUser(request));
@@ -219,6 +238,24 @@ describe("requireAuth middleware", () => {
 				error: { code: "UNAUTHORIZED", message: "Authentification requise" },
 			});
 		}
+	});
+
+	it("answers 403 PASSWORD_CHANGE_REQUIRED to a user with a temporary password", async () => {
+		const response = await get("/protected", `Bearer ${signFor(8, "manager")}`);
+		assert.equal(response.status, 403);
+		assert.equal(response.body.error.code, "PASSWORD_CHANGE_REQUIRED");
+	});
+
+	it("lets that user through where allowPasswordChangeRequired is set", async () => {
+		const bob = await get(
+			"/password-change-allowed",
+			`Bearer ${signFor(8, "manager")}`,
+		);
+		assert.equal(bob.status, 200);
+		assert.deepEqual(bob.body, BOB);
+		// Authentication itself is still required there.
+		const anonymous = await get("/password-change-allowed");
+		assert.equal(anonymous.status, 401);
 	});
 
 	it("fails with a 500 when a route forgot requireAuth", async () => {
