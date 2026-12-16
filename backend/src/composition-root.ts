@@ -4,16 +4,21 @@
  * use cases.
  *
  * Tests can call `createApp` with their own dependencies to replace any
- * adapter with a fake, without touching the HTTP layer.
+ * adapter with a fake, without touching the HTTP layer, or call
+ * `createDependencies` with a few adapters replaced (CreateDependenciesOptions).
  */
 import { randomUUID } from "node:crypto";
 import { getJwtSecret, loadSessionConfig } from "./config/auth.js";
+import { logger } from "./config/logger.js";
 import type { RefreshCookieConfig } from "./controllers/refresh-cookie.js";
 import { systemClock } from "./domain/services/clock.js";
+import type { PasswordResetNotifier } from "./domain/services/password-reset-notifier.js";
+import { LoggingPasswordResetNotifier } from "./infrastructure/notifications/logging-password-reset-notifier.js";
 import { createJwtTokenIssuer } from "./infrastructure/security/jwt-token-issuer.js";
 import { cryptoOpaqueTokenGenerator } from "./infrastructure/security/opaque-token.js";
 import { scryptPasswordHasher } from "./infrastructure/security/password.js";
 import { SequelizeAuditLogRepository } from "./infrastructure/sequelize/repositories/sequelize-audit-log.repository.js";
+import { SequelizePasswordResetTokenRepository } from "./infrastructure/sequelize/repositories/sequelize-password-reset-token.repository.js";
 import { SequelizeRefreshTokenRepository } from "./infrastructure/sequelize/repositories/sequelize-refresh-token.repository.js";
 import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories/sequelize-user.repository.js";
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
@@ -23,6 +28,8 @@ import { LoginCommand } from "./usecases/commands/login.command.js";
 import { LogoutCommand } from "./usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "./usecases/commands/logout-all.command.js";
 import { RefreshSessionCommand } from "./usecases/commands/refresh-session.command.js";
+import { RequestPasswordResetCommand } from "./usecases/commands/request-password-reset.command.js";
+import { ResetPasswordCommand } from "./usecases/commands/reset-password.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "./usecases/queries/list-active-users.query.js";
 import { AuditService } from "./usecases/services/audit.service.js";
@@ -39,6 +46,10 @@ export interface AppDependencies {
 	logoutAll: LogoutAllCommand;
 	/** Replaces the password of the current user (PATCH /api/auth/password). */
 	changePassword: ChangePasswordCommand;
+	/** Sends a reset link (POST /api/auth/password/forgot, KAN-99). */
+	requestPasswordReset: RequestPasswordResetCommand;
+	/** Sets a new password from a reset link (POST /api/auth/password/reset). */
+	resetPassword: ResetPasswordCommand;
 	/** Resolves the user of an access token (used by requireAuth). */
 	authenticate: AuthenticateAccessTokenQuery;
 	listActiveUsers: ListActiveUsersQuery;
@@ -49,8 +60,19 @@ export interface AppDependencies {
 	refreshCookie: RefreshCookieConfig;
 }
 
+/** Adapters that a caller (the integration tests) may replace. */
+export interface CreateDependenciesOptions {
+	/**
+	 * Delivers the reset links. Defaults to the logging placeholder (no real
+	 * mailer yet); the tests pass an in-memory one to read the token.
+	 */
+	passwordResetNotifier?: PasswordResetNotifier;
+}
+
 /** Wires the production adapters into the use cases. */
-export function createDependencies(): AppDependencies {
+export function createDependencies(
+	options: CreateDependenciesOptions = {},
+): AppDependencies {
 	// Session lifetimes (JWT_ACCESS_TTL...), already validated at startup.
 	const session = loadSessionConfig();
 	const users = new SequelizeUserRepository();
@@ -61,6 +83,10 @@ export function createDependencies(): AppDependencies {
 	const audit = new AuditService(new SequelizeAuditLogRepository());
 	const refreshTokens = new SequelizeRefreshTokenRepository();
 	const transactions = new SequelizeTransactionManager(sequelize);
+	const resetTokens = new SequelizePasswordResetTokenRepository();
+	// TODO(mailer): replace the logging placeholder with a real email adapter.
+	const passwordResetNotifier =
+		options.passwordResetNotifier ?? new LoggingPasswordResetNotifier(logger);
 	// Issues the access + refresh token pair of the login and the refresh.
 	const sessions = new SessionIssuer({
 		tokens,
@@ -101,6 +127,25 @@ export function createDependencies(): AppDependencies {
 		changePassword: new ChangePasswordCommand({
 			users,
 			passwords: scryptPasswordHasher,
+			refreshTokens,
+			opaqueTokens: cryptoOpaqueTokenGenerator,
+			transactions,
+			clock: systemClock,
+			audit,
+		}),
+		requestPasswordReset: new RequestPasswordResetCommand({
+			users,
+			resetTokens,
+			opaqueTokens: cryptoOpaqueTokenGenerator,
+			notifier: passwordResetNotifier,
+			transactions,
+			clock: systemClock,
+			audit,
+		}),
+		resetPassword: new ResetPasswordCommand({
+			users,
+			passwords: scryptPasswordHasher,
+			resetTokens,
 			refreshTokens,
 			opaqueTokens: cryptoOpaqueTokenGenerator,
 			transactions,

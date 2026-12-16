@@ -11,10 +11,16 @@
  * `requireAuthAllowingPasswordChange`) and POST /auth/logout (cookie only,
  * no access token needed). Any other protected route answers 403
  * PASSWORD_CHANGE_REQUIRED.
+ *
+ * The forgotten password routes (KAN-99) are public: POST
+ * /auth/password/forgot (always 202) and POST /auth/password/reset (token
+ * received by email).
  */
 import {
 	ChangePasswordRequestSchema,
+	ForgotPasswordRequestSchema,
 	LoginRequestSchema,
+	ResetPasswordRequestSchema,
 } from "@time-manager/contracts/auth";
 import { type RequestHandler, Router } from "express";
 import type { createAuthController } from "../controllers/auth.controller.js";
@@ -260,6 +266,85 @@ export function createAuthRouter(
 		requireAuthAllowingPasswordChange,
 		validateBody(ChangePasswordRequestSchema),
 		controller.changePassword,
+	);
+
+	/**
+	 * @openapi
+	 * /api/auth/password/forgot:
+	 *   post:
+	 *     tags: [Authentification]
+	 *     summary: Demande un lien de réinitialisation du mot de passe
+	 *     description: >-
+	 *       Route publique. Répond toujours 202, que l'email corresponde à un
+	 *       compte actif, à un compte désactivé ou à aucun compte (pas
+	 *       d'énumération des comptes). Pour un compte actif, les liens
+	 *       encore valides envoyés auparavant sont révoqués et un nouveau
+	 *       lien, valable 30 minutes et à usage unique, est envoyé par email
+	 *       (seul le SHA-256 du jeton est stocké).
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             $ref: '#/components/schemas/ForgotPasswordRequest'
+	 *     responses:
+	 *       202:
+	 *         description: Demande prise en compte (aucun corps de réponse)
+	 *       400:
+	 *         description: Corps de requête invalide (INVALID_REQUEST_BODY)
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/Error'
+	 */
+	router.post(
+		"/auth/password/forgot",
+		validateBody(ForgotPasswordRequestSchema),
+		controller.forgotPassword,
+	);
+
+	/**
+	 * @openapi
+	 * /api/auth/password/reset:
+	 *   post:
+	 *     tags: [Authentification]
+	 *     summary: Définit un nouveau mot de passe avec le jeton reçu par email
+	 *     description: >-
+	 *       Route publique. Le nouveau mot de passe doit respecter la
+	 *       politique (12 à 128 caractères, au moins une minuscule, une
+	 *       majuscule, un chiffre et un caractère spécial). En cas de succès :
+	 *       le jeton est consommé, must_change_password repasse à false,
+	 *       toutes les sessions (refresh tokens) de l'utilisateur sont
+	 *       révoquées et le cookie refresh_token est effacé. Un jeton inconnu,
+	 *       expiré, déjà utilisé, révoqué ou d'un compte désactivé donne la
+	 *       même erreur INVALID_RESET_TOKEN. Chaque corps rejeté accompagné
+	 *       d'un jeton encore valide incrémente son compteur d'échecs ; au
+	 *       5e échec le jeton est révoqué.
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             $ref: '#/components/schemas/ResetPasswordRequest'
+	 *     responses:
+	 *       204:
+	 *         description: Mot de passe réinitialisé, toutes les sessions révoquées
+	 *       400:
+	 *         description: >-
+	 *           Corps invalide, nouveau mot de passe hors politique
+	 *           (INVALID_REQUEST_BODY) ou jeton invalide, expiré ou déjà
+	 *           utilisé (INVALID_RESET_TOKEN)
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/Error'
+	 */
+	router.post(
+		"/auth/password/reset",
+		validateBody(ResetPasswordRequestSchema, {
+			onInvalid: controller.countRejectedResetBody,
+		}),
+		controller.resetPassword,
 	);
 
 	return router;

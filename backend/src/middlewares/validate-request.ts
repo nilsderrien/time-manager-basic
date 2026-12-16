@@ -43,17 +43,38 @@ const validatedInputs = new WeakMap<
 	{ params?: unknown; query?: unknown }
 >();
 
+/** Options of a validation middleware. */
+export interface ValidateOptions {
+	/**
+	 * Called with the raw request when the input is invalid, before the 400
+	 * is sent: lets a route react to a rejected input (for example the
+	 * failed_attempts counter of the password reset, KAN-99). The 400 is
+	 * sent once it resolves; if it rejects, that error is sent instead.
+	 */
+	onInvalid?: (request: Request) => Promise<void>;
+}
+
 /** Builds the middleware validating one part of the request. */
-function validate<T>(part: RequestPart, schema: ZodType<T>): RequestHandler {
+function validate<T>(
+	part: RequestPart,
+	schema: ZodType<T>,
+	{ onInvalid }: ValidateOptions = {},
+): RequestHandler {
 	return (request, _response, next) => {
 		const result = schema.safeParse(request[part]);
 
 		if (!result.success) {
 			const { code, message } = INVALID_PART[part];
-			next(
-				new ValidationError(message, { code, details: result.error.issues }),
-			);
-			return;
+			const error = new ValidationError(message, {
+				code,
+				details: result.error.issues,
+			});
+			// Without a hook the middleware stays synchronous.
+			if (!onInvalid) {
+				next(error);
+				return;
+			}
+			return onInvalid(request).then(() => next(error), next);
 		}
 
 		if (part === "body") {
@@ -67,9 +88,16 @@ function validate<T>(part: RequestPart, schema: ZodType<T>): RequestHandler {
 	};
 }
 
-/** Validates `request.body` and replaces it with the parsed value. */
-export function validateBody<T>(schema: ZodType<T>): RequestHandler {
-	return validate("body", schema);
+/**
+ * Validates `request.body` and replaces it with the parsed value.
+ *
+ * @param options See ValidateOptions (`onInvalid` hook).
+ */
+export function validateBody<T>(
+	schema: ZodType<T>,
+	options: ValidateOptions = {},
+): RequestHandler {
+	return validate("body", schema, options);
 }
 
 /** Validates the URL params (for example `:userId`) of the route. */
