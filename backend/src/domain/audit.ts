@@ -36,6 +36,16 @@ export const AUDIT_ACTIONS = {
 	passwordReset: "auth.password.reset",
 	/** A reset was refused (invalid token, rejected body...). */
 	passwordResetFailed: "auth.password.reset_failed",
+	/** Session opened with a Microsoft account (KAN-38). */
+	microsoftLoginSucceeded: "auth.microsoft.login_succeeded",
+	/** Microsoft sign-in refused (no account, bad state, provider error...). */
+	microsoftLoginFailed: "auth.microsoft.login_failed",
+	/** A Microsoft account was linked to a user (explicitly or by email). */
+	microsoftLinked: "auth.microsoft.linked",
+	/** An explicit Microsoft account linking was refused. */
+	microsoftLinkFailed: "auth.microsoft.link_failed",
+	/** The user removed the link to his Microsoft account. */
+	microsoftUnlinked: "auth.microsoft.unlinked",
 } as const;
 
 /** Limits of the `audit_logs` columns. */
