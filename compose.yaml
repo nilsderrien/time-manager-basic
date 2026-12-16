@@ -46,6 +46,11 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      # Session lifetimes and refresh cookie flag: empty means the defaults
+      # of backend/src/config/auth.ts (15m, 7d, Secure in production only).
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-}
+      REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-}
+      REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-}
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
