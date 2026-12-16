@@ -100,12 +100,9 @@ export class ResetPasswordCommand {
 		// First check without a lock, so an invalid token never costs a
 		// scrypt hash nor a transaction.
 		const stored = await resetTokens.findByHash(tokenHash);
-		const rejection = stored
-			? resetTokenRejection(stored, now)
-			: "unknown_token";
-		if (!stored || rejection !== null) {
-			return this.refuse(rejection ?? "unknown_token", stored);
-		}
+		if (!stored) return this.refuse("unknown_token", null);
+		const rejection = resetTokenRejection(stored, now);
+		if (rejection !== null) return this.refuse(rejection, stored);
 
 		const user = await users.findActiveSessionUserById(stored.user_id);
 		if (!user) return this.refuse("inactive_account", stored);
@@ -120,11 +117,10 @@ export class ResetPasswordCommand {
 				transaction,
 				lock: true,
 			});
-			const lockedRejection = locked
-				? resetTokenRejection(locked, now)
-				: "unknown_token";
-			if (!locked || lockedRejection !== null) {
-				return { rejection: lockedRejection ?? "unknown_token" } as const;
+			if (!locked) return { rejection: "unknown_token" } as const;
+			const lockedRejection = resetTokenRejection(locked, now);
+			if (lockedRejection !== null) {
+				return { rejection: lockedRejection } as const;
 			}
 
 			await users.updatePassword(user.id, newHash, { transaction });
