@@ -24,6 +24,10 @@ export const AUDIT_ACTIONS = {
 	refreshTokenReused: "auth.refresh.reused",
 	logout: "auth.logout.succeeded",
 	logoutAll: "auth.logout_all.succeeded",
+	/** The user replaced his password (KAN-39). */
+	passwordChanged: "auth.password.changed",
+	/** A password change was refused: wrong current password. */
+	passwordChangeFailed: "auth.password.change_failed",
 } as const;
 
 /** Limits of the `audit_logs` columns. */

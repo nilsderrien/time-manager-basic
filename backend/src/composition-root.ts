@@ -18,6 +18,7 @@ import { SequelizeRefreshTokenRepository } from "./infrastructure/sequelize/repo
 import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories/sequelize-user.repository.js";
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 import { SequelizeTransactionManager } from "./infrastructure/sequelize/transaction-manager.js";
+import { ChangePasswordCommand } from "./usecases/commands/change-password.command.js";
 import { LoginCommand } from "./usecases/commands/login.command.js";
 import { LogoutCommand } from "./usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "./usecases/commands/logout-all.command.js";
@@ -36,6 +37,8 @@ export interface AppDependencies {
 	logout: LogoutCommand;
 	/** Revokes every session of a user (POST /api/auth/logout-all). */
 	logoutAll: LogoutAllCommand;
+	/** Replaces the password of the current user (PATCH /api/auth/password). */
+	changePassword: ChangePasswordCommand;
 	/** Resolves the user of an access token (used by requireAuth). */
 	authenticate: AuthenticateAccessTokenQuery;
 	listActiveUsers: ListActiveUsersQuery;
@@ -57,6 +60,7 @@ export function createDependencies(): AppDependencies {
 	);
 	const audit = new AuditService(new SequelizeAuditLogRepository());
 	const refreshTokens = new SequelizeRefreshTokenRepository();
+	const transactions = new SequelizeTransactionManager(sequelize);
 	// Issues the access + refresh token pair of the login and the refresh.
 	const sessions = new SessionIssuer({
 		tokens,
@@ -79,7 +83,7 @@ export function createDependencies(): AppDependencies {
 			opaqueTokens: cryptoOpaqueTokenGenerator,
 			users,
 			sessions,
-			transactions: new SequelizeTransactionManager(sequelize),
+			transactions,
 			clock: systemClock,
 			audit,
 		}),
@@ -91,6 +95,15 @@ export function createDependencies(): AppDependencies {
 		}),
 		logoutAll: new LogoutAllCommand({
 			refreshTokens,
+			clock: systemClock,
+			audit,
+		}),
+		changePassword: new ChangePasswordCommand({
+			users,
+			passwords: scryptPasswordHasher,
+			refreshTokens,
+			opaqueTokens: cryptoOpaqueTokenGenerator,
+			transactions,
 			clock: systemClock,
 			audit,
 		}),
