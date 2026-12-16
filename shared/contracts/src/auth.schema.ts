@@ -1,8 +1,10 @@
 /**
  * Contracts of the authentication and session routes (backend plan D6, D9):
  * login request, session responses (login and refresh), the identity
- * returned by `GET /api/auth/me`, the password policy and the body of
- * `PATCH /api/auth/password` (KAN-39).
+ * returned by `GET /api/auth/me`, the password policy, the body of
+ * `PATCH /api/auth/password` (KAN-39) and the bodies of the forgotten
+ * password flow (`POST /api/auth/password/forgot` and
+ * `POST /api/auth/password/reset`, KAN-99).
  *
  * The refresh token never appears in a body: it travels in an httpOnly
  * cookie (`Path=/api/auth`) that the browser handles on its own.
@@ -115,9 +117,44 @@ export const ChangePasswordRequestSchema = z
     path: ['new_password'],
   });
 
+/**
+ * Body of `POST /api/auth/password/forgot` (KAN-99): the email of the
+ * account to recover. The answer is always 202, whatever the email, so the
+ * route never reveals whether an account exists. Strict: unknown fields are
+ * rejected.
+ */
+export const ForgotPasswordRequestSchema = z.strictObject({
+  email: z.email().max(255),
+});
+
+/**
+ * Bounds of the reset token sent back by the client. The backend issues
+ * 43-character base64url tokens (256 random bits); the bounds only reject
+ * absurd inputs early, the token itself is checked against its stored hash.
+ */
+export const RESET_TOKEN_LIMITS = { minLength: 1, maxLength: 256 } as const;
+
+/** The opaque reset token received by email (KAN-99). */
+export const ResetTokenSchema = z
+  .string()
+  .min(RESET_TOKEN_LIMITS.minLength)
+  .max(RESET_TOKEN_LIMITS.maxLength);
+
+/**
+ * Body of `POST /api/auth/password/reset` (KAN-99): the token received by
+ * email and the new password, which must follow PasswordSchema. Strict:
+ * unknown fields are rejected.
+ */
+export const ResetPasswordRequestSchema = z.strictObject({
+  token: ResetTokenSchema,
+  new_password: PasswordSchema,
+});
+
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 export type SessionUser = z.infer<typeof SessionUserSchema>;
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 export type MeResponse = z.infer<typeof MeResponseSchema>;
 export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+export type ForgotPasswordRequest = z.infer<typeof ForgotPasswordRequestSchema>;
+export type ResetPasswordRequest = z.infer<typeof ResetPasswordRequestSchema>;
