@@ -7,11 +7,34 @@
  */
 import { col, fn, where } from "sequelize";
 import type {
+	SessionUser,
 	UserCredentials,
 	UserSummary,
 } from "../../../domain/entities/user.js";
 import type { UserRepository } from "../../../domain/repositories/user.repository.js";
 import { User } from "../models/index.js";
+
+/** Columns of the SessionUser identity. */
+const SESSION_USER_ATTRIBUTES = [
+	"id",
+	"first_name",
+	"last_name",
+	"email",
+	"role",
+	"must_change_password",
+] as const;
+
+/** Maps a user row (loaded with SESSION_USER_ATTRIBUTES) to its identity. */
+function toSessionUser(user: User): SessionUser {
+	return {
+		id: user.id,
+		first_name: user.first_name,
+		last_name: user.last_name,
+		email: user.email,
+		role: user.role,
+		must_change_password: user.must_change_password,
+	};
+}
 
 export class SequelizeUserRepository implements UserRepository {
 	async findActiveCredentialsByEmail(
@@ -19,7 +42,7 @@ export class SequelizeUserRepository implements UserRepository {
 	): Promise<UserCredentials | null> {
 		// lower(email) = lower($1) matches the unique index on lower(email).
 		const user = await User.scope("withPassword").findOne({
-			attributes: ["id", "role", "password"],
+			attributes: [...SESSION_USER_ATTRIBUTES, "password"],
 			where: [
 				where(fn("lower", col("email")), fn("lower", email)),
 				{ is_active: true },
@@ -27,7 +50,15 @@ export class SequelizeUserRepository implements UserRepository {
 		});
 
 		if (!user) return null;
-		return { id: user.id, role: user.role, passwordHash: user.password };
+		return { ...toSessionUser(user), passwordHash: user.password };
+	}
+
+	async findActiveSessionUserById(id: number): Promise<SessionUser | null> {
+		const user = await User.findOne({
+			attributes: [...SESSION_USER_ATTRIBUTES],
+			where: { id, is_active: true },
+		});
+		return user ? toSessionUser(user) : null;
 	}
 
 	async listActiveSummaries(): Promise<UserSummary[]> {

@@ -20,6 +20,10 @@ export type AuditGravity = (typeof AUDIT_GRAVITIES)[number];
 export const AUDIT_ACTIONS = {
 	loginSucceeded: "auth.login.succeeded",
 	loginFailed: "auth.login.failed",
+	/** A revoked (rotated or logged out) refresh token was presented again. */
+	refreshTokenReused: "auth.refresh.reused",
+	logout: "auth.logout.succeeded",
+	logoutAll: "auth.logout_all.succeeded",
 } as const;
 
 /** Limits of the `audit_logs` columns. */

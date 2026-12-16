@@ -12,15 +12,19 @@
  * alike, so both paths cost one insert and keep similar response times. The
  * attempted email and the password are never recorded.
  *
- * Temporary contract (`{ token, role }`, 8h token): access and refresh tokens
- * arrive in Phase 3 of the backend plan.
+ * A successful login starts a new session (backend plan D6): a short-lived
+ * access token plus a refresh token of a new family, issued by the
+ * SessionIssuer. The HTTP layer puts the refresh token in its cookie.
  */
 import { AUDIT_ACTIONS, type AuditTrail } from "../../domain/audit.js";
-import type { UserRole } from "../../domain/entities/user.js";
+import type { SessionUser } from "../../domain/entities/user.js";
 import { UnauthorizedError } from "../../domain/errors.js";
 import type { UserRepository } from "../../domain/repositories/user.repository.js";
 import type { PasswordHasher } from "../../domain/services/password-hasher.js";
-import type { TokenIssuer } from "../../domain/services/token-issuer.js";
+import type {
+	IssuedSession,
+	SessionIssuer,
+} from "../services/session-issuer.service.js";
 
 /** Input of the login command (already validated by the HTTP layer). */
 export interface LoginInput {
@@ -28,17 +32,14 @@ export interface LoginInput {
 	password: string;
 }
 
-/** Result of a successful login. */
-export interface LoginResult {
-	token: string;
-	role: UserRole;
-}
+/** Result of a successful login: the new session and its tokens. */
+export type LoginResult = IssuedSession;
 
 /** Collaborators injected into the login command. */
 export interface LoginDependencies {
 	users: UserRepository;
 	passwords: PasswordHasher;
-	tokens: TokenIssuer;
+	sessions: SessionIssuer;
 	audit: AuditTrail;
 }
 
@@ -52,7 +53,7 @@ export class LoginCommand {
 	 *   wrong (same error whatever the reason).
 	 */
 	async execute(input: LoginInput): Promise<LoginResult> {
-		const { users, passwords, tokens, audit } = this.dependencies;
+		const { users, passwords, sessions, audit } = this.dependencies;
 		const user = await users.findActiveCredentialsByEmail(input.email);
 		// Always run the hash, even without a user (constant time).
 		const valid = await passwords.verify(
@@ -75,7 +76,10 @@ export class LoginCommand {
 			});
 		}
 
-		const token = tokens.issueAccessToken({ userId: user.id, role: user.role });
+		// Strip the password hash: only the identity leaves the use case.
+		const { passwordHash: _passwordHash, ...identity } = user;
+		const sessionUser: SessionUser = identity;
+		const session = await sessions.issue(sessionUser);
 		await audit.record({
 			action: AUDIT_ACTIONS.loginSucceeded,
 			message: "Connexion réussie",
@@ -83,6 +87,6 @@ export class LoginCommand {
 			targetType: "user",
 			targetId: user.id,
 		});
-		return { token, role: user.role };
+		return session;
 	}
 }

@@ -15,6 +15,8 @@ export const refreshTokenSchema = z.object({
 	id: idSchema,
 	user_id: idSchema,
 	token_hash: z.string().min(1).max(255),
+	family_id: z.uuid(),
+	replaced_by_id: idSchema.nullable(),
 	expires_at: timestampSchema,
 	revoked_at: timestampSchema.nullable(),
 	created_at: timestampSchema,

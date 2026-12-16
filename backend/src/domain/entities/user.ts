@@ -13,12 +13,28 @@ export const USER_ROLES = ["admin", "manager", "employee"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 /**
- * What the login use case needs to authenticate an account. The password
- * hash never leaves the domain: it is only passed to the password hasher.
+ * Identity of an authenticated user: what the session routes return
+ * (`user` of the login and refresh responses, `GET /api/auth/me`) and
+ * what the authentication middleware attaches to each request. It is always
+ * read from the database, so a role change or a deactivation takes effect on
+ * the next request (KAN-40), whatever the access token says.
  */
-export interface UserCredentials {
+export interface SessionUser {
 	id: number;
+	first_name: string;
+	last_name: string;
+	email: string;
 	role: UserRole;
+	/** True while the user must replace a temporary password (KAN-39). */
+	must_change_password: boolean;
+}
+
+/**
+ * What the login use case needs to authenticate an account: its identity
+ * plus the password hash. The hash never leaves the domain: it is only
+ * passed to the password hasher.
+ */
+export interface UserCredentials extends SessionUser {
 	/** scrypt hash "salt:hash", null when the account has no password. */
 	passwordHash: string | null;
 }

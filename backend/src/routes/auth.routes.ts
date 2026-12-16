@@ -3,16 +3,22 @@
  *
  * `POST /api/auth/login` is the canonical path (plan, decision D3).
  * `POST /api/login` stays as an alias until the frontend has migrated, then
- * it will be removed (Phase 11).
+ * it will be removed (Phase 11). Both answer `{ access_token, user }` (plus
+ * the deprecated `token` and `role`) and set the refresh token cookie.
  */
 import { LoginRequestSchema } from "@time-manager/contracts/auth";
-import { Router } from "express";
+import { type RequestHandler, Router } from "express";
 import type { createAuthController } from "../controllers/auth.controller.js";
 import { validateBody } from "../middlewares/validate-request.js";
 
-/** Builds the authentication router from its controller. */
+/**
+ * Builds the authentication router from its controller.
+ *
+ * @param requireAuth Authentication middleware (see middlewares/authenticate.ts).
+ */
 export function createAuthRouter(
 	controller: ReturnType<typeof createAuthController>,
+	requireAuth: RequestHandler,
 ): Router {
 	const router = Router();
 	const login = [validateBody(LoginRequestSchema), controller.login];
@@ -38,7 +44,19 @@ export function createAuthRouter(
 	 *                 type: string
 	 *     responses:
 	 *       200:
-	 *         description: Token JWT et rôle de l'utilisateur
+	 *         description: >-
+	 *           Access token (15 min par défaut), identité de l'utilisateur et
+	 *           cookie refresh_token (httpOnly, SameSite=Strict,
+	 *           Path=/api/auth, Secure en production).
+	 *         headers:
+	 *           Set-Cookie:
+	 *             description: Cookie refresh_token (refresh token opaque)
+	 *             schema:
+	 *               type: string
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/LoginResponse'
 	 *       400:
 	 *         description: Corps de requête invalide
 	 *       401:
@@ -69,13 +87,115 @@ export function createAuthRouter(
 	 *                 type: string
 	 *     responses:
 	 *       200:
-	 *         description: Token JWT et rôle de l'utilisateur
+	 *         description: >-
+	 *           Access token (15 min par défaut), identité de l'utilisateur et
+	 *           cookie refresh_token (httpOnly, SameSite=Strict,
+	 *           Path=/api/auth, Secure en production).
+	 *         headers:
+	 *           Set-Cookie:
+	 *             description: Cookie refresh_token (refresh token opaque)
+	 *             schema:
+	 *               type: string
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/LoginResponse'
 	 *       400:
 	 *         description: Corps de requête invalide
 	 *       401:
 	 *         description: Identifiants invalides
 	 */
 	router.post("/login", ...login);
+
+	/**
+	 * @openapi
+	 * /api/auth/refresh:
+	 *   post:
+	 *     tags: [Authentification]
+	 *     summary: Renouvelle la session à partir du cookie refresh_token
+	 *     description: >-
+	 *       Rotation : le refresh token présenté est révoqué et remplacé par un
+	 *       nouveau (nouveau cookie). Présenter un refresh token déjà révoqué
+	 *       (réutilisation) révoque toute la session et est journalisé.
+	 *       Aucun corps de requête.
+	 *     security:
+	 *       - refreshCookie: []
+	 *     responses:
+	 *       200:
+	 *         description: Nouvel access token, identité et nouveau cookie refresh_token
+	 *         headers:
+	 *           Set-Cookie:
+	 *             description: Nouveau cookie refresh_token
+	 *             schema:
+	 *               type: string
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/SessionResponse'
+	 *       401:
+	 *         $ref: '#/components/responses/InvalidRefreshToken'
+	 */
+	router.post("/auth/refresh", controller.refresh);
+
+	/**
+	 * @openapi
+	 * /api/auth/logout:
+	 *   post:
+	 *     tags: [Authentification]
+	 *     summary: Déconnecte la session courante
+	 *     description: >-
+	 *       Révoque la session du cookie refresh_token et efface le cookie.
+	 *       Fonctionne même si l'access token a expiré (la session est
+	 *       identifiée par le cookie, protégé par SameSite=Strict).
+	 *       Idempotent : répond 204 même sans cookie valide.
+	 *     security:
+	 *       - refreshCookie: []
+	 *     responses:
+	 *       204:
+	 *         description: Session révoquée et cookie effacé
+	 */
+	router.post("/auth/logout", controller.logout);
+
+	/**
+	 * @openapi
+	 * /api/auth/logout-all:
+	 *   post:
+	 *     tags: [Authentification]
+	 *     summary: Déconnecte toutes les sessions de l'utilisateur
+	 *     description: >-
+	 *       Révoque tous les refresh tokens de l'utilisateur (tous les
+	 *       appareils) et efface le cookie de la session courante. Les access
+	 *       tokens déjà émis restent valides jusqu'à leur expiration (15 min).
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       204:
+	 *         description: Toutes les sessions sont révoquées
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 */
+	router.post("/auth/logout-all", requireAuth, controller.logoutAll);
+
+	/**
+	 * @openapi
+	 * /api/auth/me:
+	 *   get:
+	 *     tags: [Authentification]
+	 *     summary: Renvoie l'identité de l'utilisateur connecté
+	 *     description: Identité, rôle et must_change_password, relus en base.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Utilisateur connecté
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/SessionUser'
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 */
+	router.get("/auth/me", requireAuth, controller.me);
 
 	return router;
 }

@@ -3,8 +3,8 @@
  * through the real login route and get a client that sends every request
  * with the user's access token.
  *
- * Only this file knows the shape of the login response, so the Phase 3
- * switch to `{ accessToken, user }` + refresh cookie is a one-line change.
+ * Only this file knows the shape of the login response
+ * (`{ access_token, user }` + the refresh token cookie).
  */
 
 import type { UserRole } from "../../src/domain/entities/user.js";
@@ -25,7 +25,10 @@ import type {
 /** A logged-in user and its request helpers. */
 export interface AuthenticatedClient {
 	user: User;
+	/** Access token, sent as `Authorization: Bearer`. */
 	token: string;
+	/** Refresh token read from the `refresh_token` cookie of the login. */
+	refreshToken: string;
 	request(
 		method: HttpMethod,
 		path: string,
@@ -36,6 +39,23 @@ export interface AuthenticatedClient {
 	put(path: string, body?: unknown): Promise<TestResponse>;
 	patch(path: string, body?: unknown): Promise<TestResponse>;
 	delete(path: string): Promise<TestResponse>;
+}
+
+/**
+ * Returns the value of the `refresh_token` cookie set by a response, or null
+ * when the response sets none (or clears it with an empty value).
+ */
+export function readRefreshTokenCookie(response: TestResponse): string | null {
+	for (const cookie of response.headers.getSetCookie()) {
+		const match = /^refresh_token=([^;]*)/.exec(cookie);
+		if (match) return match[1] ? decodeURIComponent(match[1]) : null;
+	}
+	return null;
+}
+
+/** `Cookie` request header sending `refreshToken`. */
+export function refreshCookieHeader(refreshToken: string) {
+	return { Cookie: `refresh_token=${encodeURIComponent(refreshToken)}` };
 }
 
 /**
@@ -54,7 +74,11 @@ export async function authenticate(
 	if (response.status !== 200) {
 		throw new Error(`Test login failed with status ${response.status}`);
 	}
-	const token: string = response.body.token;
+	const token: string = response.body.access_token;
+	const refreshToken = readRefreshTokenCookie(response);
+	if (!refreshToken) {
+		throw new Error("Test login did not set the refresh token cookie");
+	}
 
 	const request: AuthenticatedClient["request"] = (method, path, options) =>
 		server.request(method, path, { ...options, token });
@@ -62,6 +86,7 @@ export async function authenticate(
 	return {
 		user,
 		token,
+		refreshToken,
 		request,
 		get: (path) => request("GET", path),
 		post: (path, body) => request("POST", path, { body }),
