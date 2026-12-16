@@ -24,6 +24,75 @@ const errorSchema = {
 	},
 };
 
+/** Identity of the authenticated user (SessionUserSchema of the contracts). */
+const sessionUserSchema = {
+	type: "object",
+	required: [
+		"id",
+		"first_name",
+		"last_name",
+		"email",
+		"role",
+		"must_change_password",
+	],
+	properties: {
+		id: { type: "integer" },
+		first_name: { type: "string" },
+		last_name: { type: "string" },
+		email: { type: "string", format: "email" },
+		role: { type: "string", enum: ["admin", "manager", "employee"] },
+		must_change_password: {
+			type: "boolean",
+			description: "Vrai tant qu'un mot de passe temporaire doit être changé",
+		},
+	},
+};
+
+/** Body of a login or a refresh (SessionResponseSchema of the contracts). */
+const sessionResponseSchema = {
+	type: "object",
+	required: ["access_token", "token_type", "expires_in", "user"],
+	properties: {
+		access_token: {
+			type: "string",
+			description: "Access token JWT à envoyer dans Authorization: Bearer",
+		},
+		token_type: { type: "string", enum: ["Bearer"] },
+		expires_in: {
+			type: "integer",
+			description: "Durée de vie de l'access token, en secondes",
+			example: 900,
+		},
+		user: { $ref: "#/components/schemas/SessionUser" },
+	},
+};
+
+/** Body of a login: the session plus the deprecated `token` and `role`. */
+const loginResponseSchema = {
+	allOf: [
+		{ $ref: "#/components/schemas/SessionResponse" },
+		{
+			type: "object",
+			required: ["token", "role"],
+			properties: {
+				token: {
+					type: "string",
+					deprecated: true,
+					description:
+						"Obsolète : identique à access_token, conservé pour le front actuel",
+				},
+				role: {
+					type: "string",
+					deprecated: true,
+					enum: ["admin", "manager", "employee"],
+					description:
+						"Obsolète : identique à user.role, conservé pour le front actuel",
+				},
+			},
+		},
+	],
+};
+
 /** Error response with the given description, in the API error format. */
 function errorResponse(description: string) {
 	return {
@@ -50,13 +119,28 @@ const swaggerDefinition = {
 				description:
 					"Access token renvoyé par POST /api/auth/login ou POST /api/auth/refresh.",
 			},
+			refreshCookie: {
+				type: "apiKey",
+				in: "cookie",
+				name: "refresh_token",
+				description:
+					"Refresh token opaque posé par le login (httpOnly, SameSite=Strict, Path=/api/auth), renouvelé à chaque refresh.",
+			},
 		},
-		schemas: { Error: errorSchema },
+		schemas: {
+			Error: errorSchema,
+			SessionUser: sessionUserSchema,
+			SessionResponse: sessionResponseSchema,
+			LoginResponse: loginResponseSchema,
+		},
 		responses: {
 			Unauthorized: errorResponse(
 				"Token absent, invalide ou expiré, ou compte désactivé",
 			),
 			Forbidden: errorResponse("Rôle insuffisant pour cette action"),
+			InvalidRefreshToken: errorResponse(
+				"Cookie refresh absent, invalide, expiré, révoqué ou réutilisé",
+			),
 		},
 	},
 };

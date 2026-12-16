@@ -1,7 +1,8 @@
 /**
  * Unit tests of the login use case with in-memory fakes: no Express, no
  * database. They pin the security properties of the login (generic error,
- * password always verified) and its audit trail (success and failure).
+ * password always verified), the session it opens (access token and hashed
+ * refresh token of a new family) and its audit trail (success and failure).
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -10,8 +11,17 @@ import type { UserCredentials } from "../../src/domain/entities/user.js";
 import type { UserRepository } from "../../src/domain/repositories/user.repository.js";
 import type { PasswordHasher } from "../../src/domain/services/password-hasher.js";
 import { LoginCommand } from "../../src/usecases/commands/login.command.js";
+import { createMemorySessions } from "../helpers/memory-sessions.js";
 
-const ALICE: UserCredentials = { id: 7, role: "admin", passwordHash: "hash" };
+const ALICE: UserCredentials = {
+	id: 7,
+	first_name: "Alice",
+	last_name: "Martin",
+	email: "alice@test.local",
+	role: "admin",
+	must_change_password: false,
+	passwordHash: "hash",
+};
 
 /** Repository fake that knows a single account. */
 function usersWith(account: UserCredentials | null): UserRepository {
@@ -42,32 +52,44 @@ function memoryAudit(entries: AuditEntry[]): AuditTrail {
 	};
 }
 
-const tokens = {
-	issueAccessToken: ({ userId, role }: { userId: number; role: string }) => ({
-		token: `token-${userId}-${role}`,
-		expiresInSeconds: 900,
-	}),
-};
-
 /** Builds the command for one account, with recording fakes. */
 function setup(account: UserCredentials | null) {
 	const verifications: Array<string | null> = [];
 	const audits: AuditEntry[] = [];
+	const { sessions, refreshTokens, time } = createMemorySessions();
 	const command = new LoginCommand({
 		users: usersWith(account),
 		passwords: recordingHasher(verifications),
-		tokens,
+		sessions,
 		audit: memoryAudit(audits),
 	});
-	return { command, verifications, audits };
+	return { command, verifications, audits, refreshTokens, time };
 }
 
 describe("LoginCommand", () => {
-	it("returns a token and the role for valid credentials", async () => {
-		const { command, audits } = setup(ALICE);
+	it("opens a session for valid credentials and audits it", async () => {
+		const { command, audits, refreshTokens, time } = setup(ALICE);
 
 		const result = await command.execute({ email: "a@x.io", password: "good" });
-		assert.deepEqual(result, { token: "token-7-admin", role: "admin" });
+		const { passwordHash: _hash, ...identity } = ALICE;
+		assert.deepEqual(result.user, identity);
+		assert.ok(!("passwordHash" in result.user));
+		assert.equal(result.accessToken, "access-7-1");
+		assert.equal(result.accessTokenExpiresInSeconds, 900);
+		assert.equal(result.refreshToken, "refresh-1");
+		assert.equal(
+			result.refreshTokenExpiresAt.getTime(),
+			time.clock().getTime() + 7 * 86_400_000,
+		);
+		// Only the hash is stored, in a new family.
+		assert.deepEqual(
+			refreshTokens.rows.map(({ token_hash, family_id, user_id }) => ({
+				token_hash,
+				family_id,
+				user_id,
+			})),
+			[{ token_hash: "hash:refresh-1", family_id: "family-1", user_id: 7 }],
+		);
 		assert.deepEqual(audits, [
 			{
 				action: "auth.login.succeeded",
@@ -79,8 +101,19 @@ describe("LoginCommand", () => {
 		]);
 	});
 
+	it("starts a new family at each login", async () => {
+		const { command, refreshTokens } = setup(ALICE);
+
+		await command.execute({ email: "a@x.io", password: "good" });
+		await command.execute({ email: "a@x.io", password: "good" });
+		assert.deepEqual(
+			refreshTokens.rows.map((row) => row.family_id),
+			["family-1", "family-2"],
+		);
+	});
+
 	it("rejects a wrong password with the generic error and audits it", async () => {
-		const { command, audits } = setup(ALICE);
+		const { command, audits, refreshTokens } = setup(ALICE);
 
 		await assert.rejects(command.execute({ email: "a@x.io", password: "x" }), {
 			name: "UnauthorizedError",
@@ -92,6 +125,7 @@ describe("LoginCommand", () => {
 		assert.equal(audits[0]?.gravity, "medium");
 		assert.equal(audits[0]?.targetId, 7);
 		assert.equal(audits[0]?.reason, "invalid_password");
+		assert.equal(refreshTokens.rows.length, 0);
 	});
 
 	it("still verifies a password when the email is unknown", async () => {

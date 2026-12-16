@@ -35,7 +35,11 @@ export function createApiRouter({
 
 	// TODO: Add an automated check that every exposed route is documented.
 	router.use(createHealthRouter(createHealthController(databaseCheck, logger)));
-	router.use(createAuthRouter(createAuthController(dependencies.login)));
+	router.use(
+		createAuthRouter(
+			createAuthController(dependencies, dependencies.refreshCookie),
+		),
+	);
 	router.use(
 		createUsersRouter(
 			createUsersController(dependencies.listActiveUsers),

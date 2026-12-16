@@ -3,7 +3,8 @@
  *
  * `POST /api/auth/login` is the canonical path (plan, decision D3).
  * `POST /api/login` stays as an alias until the frontend has migrated, then
- * it will be removed (Phase 11).
+ * it will be removed (Phase 11). Both answer `{ access_token, user }` (plus
+ * the deprecated `token` and `role`) and set the refresh token cookie.
  */
 import { LoginRequestSchema } from "@time-manager/contracts/auth";
 import { Router } from "express";
@@ -38,7 +39,19 @@ export function createAuthRouter(
 	 *                 type: string
 	 *     responses:
 	 *       200:
-	 *         description: Token JWT et rôle de l'utilisateur
+	 *         description: >-
+	 *           Access token (15 min par défaut), identité de l'utilisateur et
+	 *           cookie refresh_token (httpOnly, SameSite=Strict,
+	 *           Path=/api/auth, Secure en production).
+	 *         headers:
+	 *           Set-Cookie:
+	 *             description: Cookie refresh_token (refresh token opaque)
+	 *             schema:
+	 *               type: string
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/LoginResponse'
 	 *       400:
 	 *         description: Corps de requête invalide
 	 *       401:
@@ -69,7 +82,19 @@ export function createAuthRouter(
 	 *                 type: string
 	 *     responses:
 	 *       200:
-	 *         description: Token JWT et rôle de l'utilisateur
+	 *         description: >-
+	 *           Access token (15 min par défaut), identité de l'utilisateur et
+	 *           cookie refresh_token (httpOnly, SameSite=Strict,
+	 *           Path=/api/auth, Secure en production).
+	 *         headers:
+	 *           Set-Cookie:
+	 *             description: Cookie refresh_token (refresh token opaque)
+	 *             schema:
+	 *               type: string
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/LoginResponse'
 	 *       400:
 	 *         description: Corps de requête invalide
 	 *       401:

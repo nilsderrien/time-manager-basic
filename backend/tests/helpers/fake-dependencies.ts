@@ -14,6 +14,7 @@ import type { UserRepository } from "../../src/domain/repositories/user.reposito
 import { LoginCommand } from "../../src/usecases/commands/login.command.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
+import { createMemorySessions } from "./memory-sessions.js";
 
 /** One active user per role, known by the fake repositories. */
 export const FAKE_USERS: Record<UserRole, SessionUser> = {
@@ -70,11 +71,9 @@ export function createFakeDependencies(
 	overrides: Partial<AppDependencies> = {},
 ): AppDependencies {
 	const users = fakeUserRepository();
+	// In-memory refresh tokens: the session routes work without a database.
+	const { sessions } = createMemorySessions();
 	const tokens = {
-		issueAccessToken: () => ({
-			token: "fake-access-token",
-			expiresInSeconds: 900,
-		}),
 		verifyAccessToken: (token: string) => {
 			const user = Object.values(FAKE_USERS).find(
 				(candidate) => fakeTokenFor(candidate.role) === token,
@@ -87,11 +86,12 @@ export function createFakeDependencies(
 		login: new LoginCommand({
 			users,
 			passwords: { hash: async () => "hash", verify: async () => false },
-			tokens,
+			sessions,
 			audit: { record: async () => {} },
 		}),
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
 		listActiveUsers: new ListActiveUsersQuery(users),
+		refreshCookie: { secure: false },
 		...overrides,
 	};
 }
