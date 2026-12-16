@@ -31,6 +31,16 @@ Images compilées, conteneurs non-root, redémarrage automatique, migrations au
 démarrage sans seed. `DB_PASSWORD` et `JWT_SECRET` sont
 obligatoires : la commande échoue s'ils sont absents.
 
+### Connexion Microsoft (optionnelle)
+
+Renseigner `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` et
+`MICROSOFT_TENANT_ID` dans `.env` (et, hors local, `MICROSOFT_REDIRECT_URI`
+et `FRONTEND_URL`) active `GET /api/auth/microsoft`. Sans ces variables, les
+routes Microsoft répondent 503 et le reste de l'application fonctionne.
+L'inscription Azure attendue (URI de redirection, revendications `email` et
+`xms_edov`) est décrite dans
+[`documentation/routes-backend.md`](documentation/routes-backend.md).
+
 ### Arrêter
 
 ```bash

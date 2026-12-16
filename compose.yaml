@@ -50,9 +50,15 @@ services:
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-}
       REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-}
       REFRESH_COOKIE_SECURE: ${REFRESH_COOKIE_SECURE:-}
+      # Microsoft sign-in (KAN-38): disabled (routes answer 503) while the
+      # three MICROSOFT_* credentials are empty.
       MICROSOFT_CLIENT_ID: ${MICROSOFT_CLIENT_ID:-}
       MICROSOFT_CLIENT_SECRET: ${MICROSOFT_CLIENT_SECRET:-}
       MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
+      # Empty means the local defaults of backend/src/config/microsoft.ts:
+      # http://localhost/api/auth/microsoft/callback and http://localhost/.
+      MICROSOFT_REDIRECT_URI: ${MICROSOFT_REDIRECT_URI:-}
+      FRONTEND_URL: ${FRONTEND_URL:-}
     depends_on:
       # Migrations run at startup, so wait until PostgreSQL accepts connections.
       db:
