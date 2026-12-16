@@ -28,6 +28,14 @@ export const AUDIT_ACTIONS = {
 	passwordChanged: "auth.password.changed",
 	/** A password change was refused: wrong current password. */
 	passwordChangeFailed: "auth.password.change_failed",
+	/** Someone asked for a reset link, known email or not (KAN-99). */
+	passwordResetRequested: "auth.password.reset_requested",
+	/** The reset link could not be delivered by the notifier. */
+	passwordResetNotificationFailed: "auth.password.reset_notification_failed",
+	/** A password was replaced with a reset link. */
+	passwordReset: "auth.password.reset",
+	/** A reset was refused (invalid token, rejected body...). */
+	passwordResetFailed: "auth.password.reset_failed",
 } as const;
 
 /** Limits of the `audit_logs` columns. */

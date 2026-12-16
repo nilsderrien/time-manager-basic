@@ -27,7 +27,8 @@ export const RESET_TOKEN_TTL_SECONDS = 30 * 60;
  *
  * What counts as a failed attempt: a request presenting a token that is
  * still usable (known, purpose "reset", not used, not revoked, not
- * expired) but whose new password is rejected by the password policy.
+ * expired) but whose body is rejected by the validation: new password
+ * breaking the policy (the usual case), missing, or unexpected fields.
  * After this many rejections the token is revoked and the user must ask
  * for a new one.
  *
