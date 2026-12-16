@@ -40,7 +40,8 @@ export function createApiRouter({
 		{ allowPasswordChangeRequired: true },
 	);
 
-	// TODO: Add an automated check that every exposed route is documented.
+	// Every route mounted here must be documented in the Swagger: checked by
+	// tests/http/api-docs.test.ts.
 	router.use(createHealthRouter(createHealthController(databaseCheck, logger)));
 	router.use(
 		createAuthRouter(
