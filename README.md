@@ -28,7 +28,7 @@ docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 ```
 
 Images compilées, conteneurs non-root, redémarrage automatique, migrations au
-démarrage sans seed. `DB_PASSWORD`, `JWT_SECRET` et `JWT_REFRESH_SECRET` sont
+démarrage sans seed. `DB_PASSWORD` et `JWT_SECRET` sont
 obligatoires : la commande échoue s'ils sont absents.
 
 ### Arrêter

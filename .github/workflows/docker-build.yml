@@ -18,7 +18,6 @@ jobs:
       DB_PASSWORD: ci_dummy_password
       DB_NAME: ci
       JWT_SECRET: ci_dummy_jwt_secret
-      JWT_REFRESH_SECRET: ci_dummy_refresh_secret
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,7 +30,7 @@ jobs:
 
       - name: Prod configuration must fail without secrets
         run: |
-          if env -u DB_PASSWORD -u JWT_SECRET -u JWT_REFRESH_SECRET \
+          if env -u DB_PASSWORD -u JWT_SECRET \
             docker compose -f compose.yaml -f compose.prod.yaml config --quiet; then
             echo "::error::compose.prod.yaml rendered without its mandatory secrets"
             exit 1
