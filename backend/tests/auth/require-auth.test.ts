@@ -45,6 +45,8 @@ function usersWith(...accounts: SessionUser[]): UserRepository {
 		findActiveCredentialsByEmail: async () => null,
 		findActiveSessionUserById: async (id) =>
 			accounts.find((account) => account.id === id) ?? null,
+		findActiveCredentialsById: async () => null,
+		updatePassword: async () => {},
 		listActiveSummaries: async () => [],
 	};
 }

@@ -13,6 +13,7 @@ import type {
 import type {
 	FindRefreshTokenOptions,
 	RefreshTokenRepository,
+	RevokeAllForUserOptions,
 } from "../../../domain/repositories/refresh-token.repository.js";
 import type { TransactionOptions } from "../../../domain/transaction.js";
 import { RefreshToken } from "../models/index.js";
@@ -103,17 +104,27 @@ export class SequelizeRefreshTokenRepository implements RefreshTokenRepository {
 		return count;
 	}
 
-	/** Revokes the active tokens of a user; returns how many were revoked. */
+	/**
+	 * Revokes the active tokens of a user, optionally sparing one family;
+	 * returns how many were revoked.
+	 */
 	async revokeAllForUser(
 		userId: number,
 		revokedAt: Date,
-		options: TransactionOptions = {},
+		options: RevokeAllForUserOptions = {},
 	): Promise<number> {
 		// Same rule as revokeFamily: already revoked tokens keep their date.
 		const [count] = await RefreshToken.update(
 			{ revoked_at: revokedAt },
 			{
-				where: { user_id: userId, revoked_at: { [Op.is]: null } },
+				where: {
+					user_id: userId,
+					revoked_at: { [Op.is]: null },
+					// family_id is NOT NULL, so "<>" never drops a row by NULL logic.
+					...(options.exceptFamilyId === undefined
+						? {}
+						: { family_id: { [Op.ne]: options.exceptFamilyId } }),
+				},
 				...inTransaction(options),
 			},
 		);

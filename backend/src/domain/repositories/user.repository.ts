@@ -10,6 +10,7 @@ import type {
 	UserCredentials,
 	UserSummary,
 } from "../entities/user.js";
+import type { TransactionOptions } from "../transaction.js";
 
 export interface UserRepository {
 	/**
@@ -24,6 +25,24 @@ export interface UserRepository {
 	 * revokes access immediately (KAN-40).
 	 */
 	findActiveSessionUserById(id: number): Promise<SessionUser | null>;
+
+	/**
+	 * Finds an active account by id, with its password hash (password
+	 * change, KAN-39). Returns null when the account does not exist or is
+	 * deactivated.
+	 */
+	findActiveCredentialsById(id: number): Promise<UserCredentials | null>;
+
+	/**
+	 * Replaces the password hash of an account and clears its
+	 * `must_change_password` flag: the user has just chosen this password
+	 * himself, so it is no longer a temporary one (KAN-39).
+	 */
+	updatePassword(
+		id: number,
+		passwordHash: string,
+		options?: TransactionOptions,
+	): Promise<void>;
 
 	/** Lists the active users, ordered by id, without sensitive columns. */
 	listActiveSummaries(): Promise<UserSummary[]>;

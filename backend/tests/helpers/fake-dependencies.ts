@@ -62,6 +62,8 @@ export function fakeUserRepository(): UserRepository {
 		findActiveCredentialsByEmail: async () => null,
 		findActiveSessionUserById: async (id) =>
 			users.find((user) => user.id === id) ?? null,
+		findActiveCredentialsById: async () => null,
+		updatePassword: async () => {},
 		listActiveSummaries: async () =>
 			users.map(({ id, first_name, last_name, role }) => ({
 				id,

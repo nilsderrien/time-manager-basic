@@ -28,6 +28,8 @@ function usersWith(account: UserCredentials | null): UserRepository {
 	return {
 		findActiveCredentialsByEmail: async () => account,
 		findActiveSessionUserById: async () => null,
+		findActiveCredentialsById: async () => null,
+		updatePassword: async () => {},
 		listActiveSummaries: async () => [],
 	};
 }
