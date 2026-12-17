@@ -113,6 +113,38 @@ const changePasswordRequestSchema = {
 	},
 };
 
+/** Body of POST /api/auth/password/forgot (ForgotPasswordRequestSchema). */
+const forgotPasswordRequestSchema = {
+	type: "object",
+	additionalProperties: false,
+	required: ["email"],
+	properties: {
+		email: { type: "string", format: "email", maxLength: 255 },
+	},
+};
+
+/** Body of POST /api/auth/password/reset (ResetPasswordRequestSchema). */
+const resetPasswordRequestSchema = {
+	type: "object",
+	additionalProperties: false,
+	required: ["token", "new_password"],
+	properties: {
+		token: {
+			type: "string",
+			minLength: 1,
+			maxLength: 256,
+			description: "Jeton opaque reçu dans le lien de réinitialisation",
+		},
+		new_password: {
+			type: "string",
+			minLength: 12,
+			maxLength: 128,
+			description:
+				"Au moins une minuscule, une majuscule, un chiffre et un caractère spécial",
+		},
+	},
+};
+
 /** Error response with the given description, in the API error format. */
 function errorResponse(description: string) {
 	return {
@@ -153,6 +185,8 @@ const swaggerDefinition = {
 			SessionResponse: sessionResponseSchema,
 			LoginResponse: loginResponseSchema,
 			ChangePasswordRequest: changePasswordRequestSchema,
+			ForgotPasswordRequest: forgotPasswordRequestSchema,
+			ResetPasswordRequest: resetPasswordRequestSchema,
 		},
 		responses: {
 			Unauthorized: errorResponse(

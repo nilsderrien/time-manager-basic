@@ -10,17 +10,22 @@
  * cache keeps a token, and the refresh token only travels in its cookie
  * (see refresh-cookie.ts).
  */
-import type {
-	ChangePasswordRequest,
-	LoginRequest,
+import {
+	type ChangePasswordRequest,
+	type ForgotPasswordRequest,
+	type LoginRequest,
+	type ResetPasswordRequest,
+	ResetTokenSchema,
 } from "@time-manager/contracts/auth";
-import type { RequestHandler, Response } from "express";
+import type { Request, RequestHandler, Response } from "express";
 import { getAuthenticatedUser } from "../middlewares/authenticate.js";
 import type { ChangePasswordCommand } from "../usecases/commands/change-password.command.js";
 import type { LoginCommand } from "../usecases/commands/login.command.js";
 import type { LogoutCommand } from "../usecases/commands/logout.command.js";
 import type { LogoutAllCommand } from "../usecases/commands/logout-all.command.js";
 import type { RefreshSessionCommand } from "../usecases/commands/refresh-session.command.js";
+import type { RequestPasswordResetCommand } from "../usecases/commands/request-password-reset.command.js";
+import type { ResetPasswordCommand } from "../usecases/commands/reset-password.command.js";
 import {
 	toLoginResponseDto,
 	toSessionResponseDto,
@@ -40,6 +45,8 @@ export interface AuthUseCases {
 	logout: LogoutCommand;
 	logoutAll: LogoutAllCommand;
 	changePassword: ChangePasswordCommand;
+	requestPasswordReset: RequestPasswordResetCommand;
+	resetPassword: ResetPasswordCommand;
 }
 
 /** Forbids any cache from storing a response that contains a token. */
@@ -59,6 +66,8 @@ export function createAuthController(
 		logout: logoutCommand,
 		logoutAll: logoutAllCommand,
 		changePassword: changePasswordCommand,
+		requestPasswordReset: requestPasswordResetCommand,
+		resetPassword: resetPasswordCommand,
 	}: AuthUseCases,
 	cookie: RefreshCookieConfig,
 ) {
@@ -150,5 +159,58 @@ export function createAuthController(
 		response.status(204).end();
 	};
 
-	return { login, refresh, logout, logoutAll, me, changePassword };
+	/**
+	 * POST /api/auth/password/forgot (after the body validation): always
+	 * 202 with no body, whether the email matches an active account or not
+	 * (no account enumeration, KAN-99).
+	 */
+	const forgotPassword: RequestHandler = async (request, response) => {
+		const { email } = request.body as ForgotPasswordRequest;
+		await requestPasswordResetCommand.execute({ email });
+		response.status(202).end();
+	};
+
+	/**
+	 * POST /api/auth/password/reset (after the body validation): sets the
+	 * new password and revokes every session. The refresh cookie of this
+	 * browser, if any, was revoked with the others: it is cleared too.
+	 */
+	const resetPassword: RequestHandler = async (request, response) => {
+		const body = request.body as ResetPasswordRequest;
+		await resetPasswordCommand.execute({
+			token: body.token,
+			newPassword: body.new_password,
+		});
+		clearRefreshCookie(response, cookie);
+		response.status(204).end();
+	};
+
+	/**
+	 * `onInvalid` hook of the reset body validation: when the body is
+	 * rejected but carries a well-formed token, the rejection is counted on
+	 * that token (failed_attempts, see ResetPasswordCommand
+	 * .recordRejectedBody). The client still gets the 400 of the validation.
+	 */
+	const countRejectedResetBody = async (request: Request): Promise<void> => {
+		const body: unknown = request.body;
+		const rawToken =
+			typeof body === "object" && body !== null && "token" in body
+				? body.token
+				: undefined;
+		const token = ResetTokenSchema.safeParse(rawToken);
+		if (token.success)
+			await resetPasswordCommand.recordRejectedBody(token.data);
+	};
+
+	return {
+		login,
+		refresh,
+		logout,
+		logoutAll,
+		me,
+		changePassword,
+		forgotPassword,
+		resetPassword,
+		countRejectedResetBody,
+	};
 }

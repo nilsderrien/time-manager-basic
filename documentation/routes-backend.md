@@ -23,7 +23,7 @@ Ces routes permettent de se connecter, de renouveler une session, de gérer son 
 | `GET` | `/auth/microsoft/link` | Démarrer l’association d’un compte Microsoft au compte courant |
 | `DELETE` | `/auth/microsoft/link` | Dissocier le compte Microsoft du compte courant |
 
-**À noter :** la table `refresh_tokens` permet de gérer les sessions renouvelables. En revanche, la BDD ne contient pas de table dédiée aux jetons de réinitialisation du mot de passe. Il faudra prévoir un stockage sécurisé de ces jetons ou une solution équivalente.
+**À noter :** la table `refresh_tokens` permet de gérer les sessions renouvelables. Les jetons de réinitialisation sont stockés hachés (SHA-256) dans `password_reset_tokens` (`purpose` = `reset` ou `invitation`) : usage unique, validité de 30 minutes, compteur `failed_attempts` (révocation au 5e corps rejeté). `POST /auth/password/forgot` répond toujours 202, que l'email existe ou non ; `POST /auth/password/reset` répond 204 et révoque toutes les sessions de l'utilisateur.
 
 ## 2. Utilisateurs et comptes employés
 

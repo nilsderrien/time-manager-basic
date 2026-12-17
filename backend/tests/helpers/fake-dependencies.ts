@@ -11,13 +11,17 @@
 import type { AppDependencies } from "../../src/composition-root.js";
 import type { SessionUser, UserRole } from "../../src/domain/entities/user.js";
 import type { UserRepository } from "../../src/domain/repositories/user.repository.js";
+import { InMemoryPasswordResetNotifier } from "../../src/infrastructure/notifications/in-memory-password-reset-notifier.js";
 import { ChangePasswordCommand } from "../../src/usecases/commands/change-password.command.js";
 import { LoginCommand } from "../../src/usecases/commands/login.command.js";
 import { LogoutCommand } from "../../src/usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "../../src/usecases/commands/logout-all.command.js";
 import { RefreshSessionCommand } from "../../src/usecases/commands/refresh-session.command.js";
+import { RequestPasswordResetCommand } from "../../src/usecases/commands/request-password-reset.command.js";
+import { ResetPasswordCommand } from "../../src/usecases/commands/reset-password.command.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
+import { memoryResetTokenRepository } from "./memory-reset-tokens.js";
 import {
 	createMemorySessions,
 	immediateTransactions,
@@ -83,6 +87,8 @@ export function createFakeDependencies(
 	// In-memory refresh tokens: the session routes work without a database.
 	const { sessions, refreshTokens, opaqueTokens, time } =
 		createMemorySessions();
+	// In-memory reset tokens: the forgot / reset routes work without a database.
+	const resetTokens = memoryResetTokenRepository();
 	const tokens = {
 		verifyAccessToken: (token: string) => {
 			const user = Object.values(FAKE_USERS).find(
@@ -122,6 +128,25 @@ export function createFakeDependencies(
 		changePassword: new ChangePasswordCommand({
 			users,
 			passwords: { hash: async () => "hash", verify: async () => false },
+			refreshTokens,
+			opaqueTokens,
+			transactions: immediateTransactions,
+			clock: time.clock,
+			audit: { record: async () => {} },
+		}),
+		requestPasswordReset: new RequestPasswordResetCommand({
+			users,
+			resetTokens,
+			opaqueTokens,
+			notifier: new InMemoryPasswordResetNotifier(),
+			transactions: immediateTransactions,
+			clock: time.clock,
+			audit: { record: async () => {} },
+		}),
+		resetPassword: new ResetPasswordCommand({
+			users,
+			passwords: { hash: async () => "hash", verify: async () => false },
+			resetTokens,
 			refreshTokens,
 			opaqueTokens,
 			transactions: immediateTransactions,

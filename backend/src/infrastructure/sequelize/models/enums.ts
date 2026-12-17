@@ -31,6 +31,11 @@ export {
 	type AuditGravity as AuditLogGravity,
 } from "../../../domain/audit.js";
 
-/** Allowed values of password_reset_tokens.purpose (CHECK constraint). */
-export const PASSWORD_TOKEN_PURPOSES = ["reset", "invitation"] as const;
-export type PasswordTokenPurpose = (typeof PASSWORD_TOKEN_PURPOSES)[number];
+/**
+ * Allowed values of password_reset_tokens.purpose (CHECK constraint), owned
+ * by the domain (KAN-99) and re-exported here.
+ */
+export {
+	PASSWORD_TOKEN_PURPOSES,
+	type PasswordTokenPurpose,
+} from "../../../domain/entities/password-reset-token.js";
