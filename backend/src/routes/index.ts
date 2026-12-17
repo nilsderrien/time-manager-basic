@@ -10,10 +10,12 @@ import {
 	createHealthController,
 	type DatabaseCheck,
 } from "../controllers/health.controller.js";
+import { createMicrosoftAuthController } from "../controllers/microsoft-auth.controller.js";
 import { createUsersController } from "../controllers/users.controller.js";
 import { createRequireAuth } from "../middlewares/authenticate.js";
 import { createAuthRouter } from "./auth.routes.js";
 import { createHealthRouter } from "./health.routes.js";
+import { createMicrosoftAuthRouter } from "./microsoft-auth.routes.js";
 import { createUsersRouter } from "./users.routes.js";
 
 /** Everything the API router needs, injected by `createApp`. */
@@ -47,6 +49,16 @@ export function createApiRouter({
 		createAuthRouter(
 			createAuthController(dependencies, dependencies.refreshCookie),
 			{ requireAuth, requireAuthAllowingPasswordChange },
+		),
+	);
+	// Microsoft sign-in (KAN-38): routes always mounted, 503 when not configured.
+	router.use(
+		createMicrosoftAuthRouter(
+			createMicrosoftAuthController(dependencies.microsoft, {
+				frontendUrl: dependencies.frontendUrl,
+				cookie: dependencies.refreshCookie,
+			}),
+			requireAuth,
 		),
 	);
 	router.use(

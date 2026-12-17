@@ -153,6 +153,9 @@ export function createFakeDependencies(
 			clock: time.clock,
 			audit: { record: async () => {} },
 		}),
+		// Microsoft sign-in disabled: its routes answer 503 OAUTH_NOT_CONFIGURED.
+		microsoft: null,
+		frontendUrl: "http://localhost/",
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
 		listActiveUsers: new ListActiveUsersQuery(users),
 		refreshCookie: { secure: false },
