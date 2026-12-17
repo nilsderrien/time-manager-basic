@@ -102,6 +102,28 @@ describe("SequelizeRefreshTokenRepository", databaseSuite, () => {
 		);
 	});
 
+	it("spares the excepted family in a user wide revocation", async () => {
+		const user = await createTestUser();
+		const current = randomUUID();
+		await insert(user.id, current, "1".repeat(64));
+		await insert(user.id, randomUUID(), "2".repeat(64));
+		await insert(user.id, randomUUID(), "3".repeat(64));
+
+		const revoked = await repository.revokeAllForUser(user.id, new Date(), {
+			exceptFamilyId: current,
+		});
+		assert.equal(revoked, 2);
+		// Only the excepted family is still active.
+		assert.equal(
+			(await repository.findByHash("1".repeat(64)))?.revoked_at,
+			null,
+		);
+		assert.notEqual(
+			(await repository.findByHash("2".repeat(64)))?.revoked_at,
+			null,
+		);
+	});
+
 	it("can lock the row inside a transaction", async () => {
 		const user = await createTestUser();
 		await insert(user.id, randomUUID(), "1".repeat(64));

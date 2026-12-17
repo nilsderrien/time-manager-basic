@@ -5,20 +5,37 @@
  * `POST /api/login` stays as an alias until the frontend has migrated, then
  * it will be removed (Phase 11). Both answer `{ access_token, user }` (plus
  * the deprecated `token` and `role`) and set the refresh token cookie.
+ *
+ * A user who must replace a temporary password (KAN-39) can only reach
+ * GET /auth/me, PATCH /auth/password, POST /auth/logout-all (all three use
+ * `requireAuthAllowingPasswordChange`) and POST /auth/logout (cookie only,
+ * no access token needed). Any other protected route answers 403
+ * PASSWORD_CHANGE_REQUIRED.
  */
-import { LoginRequestSchema } from "@time-manager/contracts/auth";
+import {
+	ChangePasswordRequestSchema,
+	LoginRequestSchema,
+} from "@time-manager/contracts/auth";
 import { type RequestHandler, Router } from "express";
 import type { createAuthController } from "../controllers/auth.controller.js";
 import { validateBody } from "../middlewares/validate-request.js";
 
+/** Authentication middlewares of the router (see middlewares/authenticate.ts). */
+export interface AuthRouterGuards {
+	/** Standard guard: refuses a user who must change his password. */
+	requireAuth: RequestHandler;
+	/** Same guard, letting through a user who must change his password. */
+	requireAuthAllowingPasswordChange: RequestHandler;
+}
+
 /**
  * Builds the authentication router from its controller.
  *
- * @param requireAuth Authentication middleware (see middlewares/authenticate.ts).
+ * @param guards Authentication middlewares (see AuthRouterGuards).
  */
 export function createAuthRouter(
 	controller: ReturnType<typeof createAuthController>,
-	requireAuth: RequestHandler,
+	{ requireAuthAllowingPasswordChange }: AuthRouterGuards,
 ): Router {
 	const router = Router();
 	const login = [validateBody(LoginRequestSchema), controller.login];
@@ -174,7 +191,11 @@ export function createAuthRouter(
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
 	 */
-	router.post("/auth/logout-all", requireAuth, controller.logoutAll);
+	router.post(
+		"/auth/logout-all",
+		requireAuthAllowingPasswordChange,
+		controller.logoutAll,
+	);
 
 	/**
 	 * @openapi
@@ -195,7 +216,51 @@ export function createAuthRouter(
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
 	 */
-	router.get("/auth/me", requireAuth, controller.me);
+	router.get("/auth/me", requireAuthAllowingPasswordChange, controller.me);
+
+	/**
+	 * @openapi
+	 * /api/auth/password:
+	 *   patch:
+	 *     tags: [Authentification]
+	 *     summary: Change le mot de passe de l'utilisateur connecté
+	 *     description: >-
+	 *       Exige le mot de passe actuel. Le nouveau doit respecter la
+	 *       politique (12 à 128 caractères, au moins une minuscule, une
+	 *       majuscule, un chiffre et un caractère spécial) et être différent
+	 *       de l'actuel. Remet must_change_password à false. Révoque toutes
+	 *       les autres sessions (refresh tokens) ; la session du cookie
+	 *       refresh_token est conservée, ou révoquée elle aussi si le cookie
+	 *       est absent ou invalide. Accessible avec un mot de passe
+	 *       temporaire.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             $ref: '#/components/schemas/ChangePasswordRequest'
+	 *     responses:
+	 *       204:
+	 *         description: Mot de passe modifié, autres sessions révoquées
+	 *       400:
+	 *         $ref: '#/components/responses/InvalidPassword'
+	 *       401:
+	 *         description: >-
+	 *           Token absent, invalide ou expiré (UNAUTHORIZED), ou mot de
+	 *           passe actuel incorrect (INVALID_CURRENT_PASSWORD)
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/Error'
+	 */
+	router.patch(
+		"/auth/password",
+		requireAuthAllowingPasswordChange,
+		validateBody(ChangePasswordRequestSchema),
+		controller.changePassword,
+	);
 
 	return router;
 }

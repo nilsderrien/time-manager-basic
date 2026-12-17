@@ -12,9 +12,23 @@
  * the Express request: handlers read it back with `getAuthenticatedUser`,
  * which is statically typed and fails loudly when a route forgot
  * `requireAuth`.
+ *
+ * Temporary passwords (KAN-39): while the authenticated user has
+ * `must_change_password=true`, `requireAuth` answers 403
+ * PASSWORD_CHANGE_REQUIRED. Only the routes built with
+ * `allowPasswordChangeRequired` (GET /auth/me, PATCH /auth/password,
+ * POST /auth/logout-all) let such a user through; POST /auth/logout does
+ * not use requireAuth at all. Enforcing it inside requireAuth makes every
+ * new protected route safe by default.
+ *
+ * The flag is read from the database, not from a JWT claim: requireAuth
+ * already re-reads the account on every request (is_active, role), so it
+ * costs nothing more, and the flag clears on the very next request after
+ * the password change, without waiting for a new access token.
  */
 import type { Request, RequestHandler } from "express";
 import type { SessionUser } from "../domain/entities/user.js";
+import { ForbiddenError } from "../domain/errors.js";
 import {
 	type AuthenticateAccessTokenQuery,
 	invalidAccessTokenError,
@@ -34,18 +48,41 @@ export function readBearerToken(header: string | undefined): string | null {
 	return match?.[1] ?? null;
 }
 
+/** Options of `createRequireAuth`. */
+export interface RequireAuthOptions {
+	/**
+	 * Lets through a user who still has to replace a temporary password.
+	 * Only for the routes he needs to do so (see the file comment).
+	 */
+	allowPasswordChangeRequired?: boolean;
+}
+
+/** The 403 answered to a user who must first replace his password. */
+export function passwordChangeRequiredError(): ForbiddenError {
+	return new ForbiddenError(
+		"Vous devez changer votre mot de passe avant de continuer",
+		{ code: "PASSWORD_CHANGE_REQUIRED" },
+	);
+}
+
 /**
  * Builds the `requireAuth` middleware around its use case. Express 5 forwards
  * the rejected promise of an async middleware to the error handler.
  */
 export function createRequireAuth(
 	authenticate: AuthenticateAccessTokenQuery,
+	{ allowPasswordChangeRequired = false }: RequireAuthOptions = {},
 ): RequestHandler {
 	return async (request, _response, next) => {
 		const token = readBearerToken(request.headers.authorization);
 		if (!token) throw invalidAccessTokenError();
 
-		authenticatedUsers.set(request, await authenticate.execute(token));
+		// Fresh from the database (see AuthenticateAccessTokenQuery).
+		const user = await authenticate.execute(token);
+		if (user.must_change_password && !allowPasswordChangeRequired) {
+			throw passwordChangeRequiredError();
+		}
+		authenticatedUsers.set(request, user);
 		next();
 	};
 }

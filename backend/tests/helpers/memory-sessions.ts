@@ -77,8 +77,12 @@ export function memoryRefreshTokenRepository(): MemoryRefreshTokenRepository {
 		},
 		revokeFamily: async (familyId, revokedAt) =>
 			revokeWhere((row) => row.family_id === familyId, revokedAt),
-		revokeAllForUser: async (userId, revokedAt) =>
-			revokeWhere((row) => row.user_id === userId, revokedAt),
+		revokeAllForUser: async (userId, revokedAt, options = {}) =>
+			revokeWhere(
+				(row) =>
+					row.user_id === userId && row.family_id !== options.exceptFamilyId,
+				revokedAt,
+			),
 	};
 }
 

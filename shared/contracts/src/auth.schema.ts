@@ -1,7 +1,8 @@
 /**
  * Contracts of the authentication and session routes (backend plan D6, D9):
- * login request, session responses (login and refresh) and the identity
- * returned by `GET /api/auth/me`.
+ * login request, session responses (login and refresh), the identity
+ * returned by `GET /api/auth/me`, the password policy and the body of
+ * `PATCH /api/auth/password` (KAN-39).
  *
  * The refresh token never appears in a body: it travels in an httpOnly
  * cookie (`Path=/api/auth`) that the browser handles on its own.
@@ -57,8 +58,66 @@ export const LoginResponseSchema = SessionResponseSchema.extend({
 /** Body of `GET /api/auth/me`. */
 export const MeResponseSchema = SessionUserSchema;
 
+/**
+ * Complexity rules of every new password (KAN-39), shared by the backend
+ * (validation) and the frontend (hints shown next to the field). They apply
+ * whenever a password is chosen: password change, and later the reset
+ * (KAN-99) and the temporary passwords of account creation (KAN-47).
+ *
+ * The maximum length bounds the cost of the scrypt hash for a single
+ * request.
+ */
+export const PASSWORD_POLICY = {
+  minLength: 12,
+  maxLength: 128,
+} as const;
+
+/**
+ * A new password satisfying PASSWORD_POLICY: 12 to 128 characters with at
+ * least one lowercase letter, one uppercase letter, one digit and one
+ * special character (anything that is neither a letter nor a digit).
+ * Unicode classes are used so accented letters count as letters.
+ */
+export const PasswordSchema = z
+  .string()
+  .min(PASSWORD_POLICY.minLength, {
+    message: `Le mot de passe doit contenir au moins ${PASSWORD_POLICY.minLength} caractères`,
+  })
+  .max(PASSWORD_POLICY.maxLength, {
+    message: `Le mot de passe doit contenir au plus ${PASSWORD_POLICY.maxLength} caractères`,
+  })
+  .regex(/\p{Ll}/u, {
+    message: 'Le mot de passe doit contenir au moins une lettre minuscule',
+  })
+  .regex(/\p{Lu}/u, {
+    message: 'Le mot de passe doit contenir au moins une lettre majuscule',
+  })
+  .regex(/\p{Nd}/u, {
+    message: 'Le mot de passe doit contenir au moins un chiffre',
+  })
+  .regex(/[^\p{L}\p{N}]/u, {
+    message: 'Le mot de passe doit contenir au moins un caractère spécial',
+  });
+
+/**
+ * Body of `PATCH /api/auth/password`. The current password is only checked
+ * against the stored hash (no policy: it may be an old or temporary one);
+ * the new one must follow PasswordSchema and differ from the current one.
+ * Strict: unknown fields are rejected.
+ */
+export const ChangePasswordRequestSchema = z
+  .strictObject({
+    current_password: z.string().min(1),
+    new_password: PasswordSchema,
+  })
+  .refine((body) => body.new_password !== body.current_password, {
+    message: "Le nouveau mot de passe doit être différent de l'actuel",
+    path: ['new_password'],
+  });
+
 export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 export type SessionUser = z.infer<typeof SessionUserSchema>;
 export type SessionResponse = z.infer<typeof SessionResponseSchema>;
 export type LoginResponse = z.infer<typeof LoginResponseSchema>;
 export type MeResponse = z.infer<typeof MeResponseSchema>;
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;

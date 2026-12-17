@@ -21,6 +21,15 @@ export interface FindRefreshTokenOptions extends TransactionOptions {
 	lock?: boolean;
 }
 
+/** Options of a user wide revocation. */
+export interface RevokeAllForUserOptions extends TransactionOptions {
+	/**
+	 * Family left untouched: the session the user is currently using, kept
+	 * alive by a password change while every other device is logged out.
+	 */
+	exceptFamilyId?: string;
+}
+
 export interface RefreshTokenRepository {
 	/** Finds a token by the hash of its value, revoked or not. */
 	findByHash(
@@ -55,15 +64,21 @@ export interface RefreshTokenRepository {
 	): Promise<number>;
 
 	/**
-	 * Revokes every still active token of a user, whatever its family (used
-	 * by "log out everywhere" and, later, by a password change or an account
-	 * deactivation).
+	 * Revokes every still active token of a user, whatever its family, except
+	 * `options.exceptFamilyId` when given (used by "log out everywhere" and
+	 * by a password change).
+	 *
+	 * TODO(KAN-40): the account deactivation use case (PATCH
+	 * /users/:userId/status, DELETE /users/:userId) does not exist yet; it
+	 * must call this method when it lands. Until then a deactivated account
+	 * already loses access: requireAuth and the refresh both re-read
+	 * `is_active` (the refresh also revokes the presented family).
 	 *
 	 * @returns The number of tokens revoked by this call.
 	 */
 	revokeAllForUser(
 		userId: number,
 		revokedAt: Date,
-		options?: TransactionOptions,
+		options?: RevokeAllForUserOptions,
 	): Promise<number>;
 }

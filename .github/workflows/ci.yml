@@ -24,6 +24,13 @@ jobs:
   audit:
     uses: ./.github/workflows/dependency-audit.yml
 
+  security:
+    # CodeQL uploads its results to the Security tab.
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security-scan.yml
+
   docker-build:
     needs:
       - backend

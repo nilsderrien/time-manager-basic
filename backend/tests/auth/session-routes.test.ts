@@ -1,6 +1,7 @@
 /**
  * HTTP tests of the protected session routes with fake dependencies (no
- * database): `GET /api/auth/me` and `POST /api/auth/logout-all` require an
+ * database): `GET /api/auth/me`, `POST /api/auth/logout-all` and
+ * `PATCH /api/auth/password` require an
  * access token, `POST /api/auth/logout` works with the cookie alone and
  * always clears it.
  */
@@ -72,6 +73,41 @@ describe("protected session routes", () => {
 		});
 		assert.equal(response.status, 204);
 		assert.ok(clearsRefreshCookie(response.headers));
+	});
+
+	describe("PATCH /api/auth/password", () => {
+		/** PATCHes the password route with `body` as `token`. */
+		function patchPassword(body: unknown, token?: string) {
+			return server.request("PATCH", "/api/auth/password", {
+				body,
+				...(token === undefined ? {} : { token }),
+			});
+		}
+
+		it("answers 401 without a valid token, before validating the body", async () => {
+			for (const token of [undefined, "nope"]) {
+				const response = await patchPassword({}, token);
+				assert.equal(response.status, 401);
+				assert.equal(response.body.error.code, "UNAUTHORIZED");
+			}
+		});
+
+		it("answers 400 for a body breaking the policy or the contract", async () => {
+			for (const body of [
+				{},
+				{ current_password: "Old-pass-123", new_password: "short" },
+				{ current_password: "Password123!", new_password: "Password123!" },
+				{
+					current_password: "Old-pass-123",
+					new_password: "New-pass-456!",
+					extra: true,
+				},
+			]) {
+				const response = await patchPassword(body, fakeTokenFor("employee"));
+				assert.equal(response.status, 400, JSON.stringify(body));
+				assert.equal(response.body.error.code, "INVALID_REQUEST_BODY");
+			}
+		});
 	});
 
 	it("POST /api/auth/logout answers 204 and clears the cookie, even without session", async () => {

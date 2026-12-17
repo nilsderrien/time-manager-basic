@@ -1,0 +1,47 @@
+name: Security scan
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # Scans the checked-out files for committed secrets (API keys, private
+  # keys, passwords...). Test fixtures that look like secrets are marked
+  # with an inline `gitleaks:allow` comment. Findings are redacted so the
+  # log never prints the matched value.
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Scan files for secrets (Gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 \
+            dir /repo --redact --no-banner --no-color --exit-code 1
+
+  # Static analysis of the JavaScript and TypeScript code (backend, frontend,
+  # shared contracts). Alerts are published in the repository's Security tab.
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+
+      - name: Run CodeQL analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript

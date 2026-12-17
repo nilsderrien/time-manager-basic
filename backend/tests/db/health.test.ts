@@ -1,5 +1,5 @@
 /**
- * Tests of GET /api/health/db with stubbed probes, plus a check against a real
+ * Tests of GET /api/health and GET /api/health/db with stubbed probes, plus a check against a real
  * migrated database when DB_HOST is set (see tests/db/models.test.ts).
  */
 import assert from "node:assert/strict";
@@ -17,6 +17,27 @@ async function get(server: Server, path: string) {
 	const response = await fetch(`http://127.0.0.1:${port}${path}`);
 	return { status: response.status, body: await response.json() };
 }
+
+describe("GET /api/health", () => {
+	let server: Server;
+
+	before(() => {
+		// The liveness check must not depend on the database: the probe fails.
+		server = createApp(async () => {
+			throw new Error("down");
+		}).listen(0);
+	});
+
+	after(() => {
+		server.close();
+	});
+
+	it("returns 200 without querying the database", async () => {
+		const res = await get(server, "/api/health");
+		assert.equal(res.status, 200);
+		assert.deepEqual(res.body, { status: "ok" });
+	});
+});
 
 describe("GET /api/health/db", () => {
 	let ok: Server;

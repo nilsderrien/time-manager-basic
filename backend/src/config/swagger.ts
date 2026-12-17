@@ -93,6 +93,26 @@ const loginResponseSchema = {
 	],
 };
 
+/**
+ * Body of PATCH /api/auth/password (ChangePasswordRequestSchema of the
+ * contracts; the policy itself is PASSWORD_POLICY / PasswordSchema).
+ */
+const changePasswordRequestSchema = {
+	type: "object",
+	additionalProperties: false,
+	required: ["current_password", "new_password"],
+	properties: {
+		current_password: { type: "string", minLength: 1 },
+		new_password: {
+			type: "string",
+			minLength: 12,
+			maxLength: 128,
+			description:
+				"Au moins une minuscule, une majuscule, un chiffre et un caractère spécial ; différent de current_password",
+		},
+	},
+};
+
 /** Error response with the given description, in the API error format. */
 function errorResponse(description: string) {
 	return {
@@ -132,12 +152,18 @@ const swaggerDefinition = {
 			SessionUser: sessionUserSchema,
 			SessionResponse: sessionResponseSchema,
 			LoginResponse: loginResponseSchema,
+			ChangePasswordRequest: changePasswordRequestSchema,
 		},
 		responses: {
 			Unauthorized: errorResponse(
 				"Token absent, invalide ou expiré, ou compte désactivé",
 			),
-			Forbidden: errorResponse("Rôle insuffisant pour cette action"),
+			Forbidden: errorResponse(
+				"Rôle insuffisant pour cette action (FORBIDDEN), ou mot de passe temporaire à changer d'abord (PASSWORD_CHANGE_REQUIRED)",
+			),
+			InvalidPassword: errorResponse(
+				"Corps invalide : nouveau mot de passe hors politique ou identique à l'actuel (INVALID_REQUEST_BODY)",
+			),
 			InvalidRefreshToken: errorResponse(
 				"Cookie refresh absent, invalide, expiré, révoqué ou réutilisé",
 			),

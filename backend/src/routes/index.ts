@@ -30,15 +30,23 @@ export function createApiRouter({
 	logger,
 }: ApiRouterOptions): Router {
 	const router = Router();
-	// One instance shared by every router that has protected routes.
+	// One instance shared by every router that has protected routes. It
+	// refuses a user who must replace a temporary password (KAN-39).
 	const requireAuth = createRequireAuth(dependencies.authenticate);
+	// Variant letting such a user through: only for the few auth routes he
+	// needs to change his password (see middlewares/authenticate.ts).
+	const requireAuthAllowingPasswordChange = createRequireAuth(
+		dependencies.authenticate,
+		{ allowPasswordChangeRequired: true },
+	);
 
-	// TODO: Add an automated check that every exposed route is documented.
+	// Every route mounted here must be documented in the Swagger: checked by
+	// tests/http/api-docs.test.ts.
 	router.use(createHealthRouter(createHealthController(databaseCheck, logger)));
 	router.use(
 		createAuthRouter(
 			createAuthController(dependencies, dependencies.refreshCookie),
-			requireAuth,
+			{ requireAuth, requireAuthAllowingPasswordChange },
 		),
 	);
 	router.use(

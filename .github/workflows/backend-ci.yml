@@ -110,8 +110,13 @@ jobs:
 
       # Test files run one at a time (--test-concurrency=1): the database
       # suites empty the tables before each test (tests/helpers/database.ts).
+      # The application logs (one line per request, expected 4xx/5xx of the
+      # error tests) are silenced: the test report stays readable and a
+      # failing test is shown by the spec reporter with its assertion.
       - name: Run backend tests with coverage
         working-directory: backend
+        env:
+          LOG_LEVEL: silent
         run: |
           mkdir -p coverage
           echo "::group::Backend tests and native coverage"
