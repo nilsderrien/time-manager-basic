@@ -7,6 +7,11 @@
  */
 import swaggerJSDoc from "swagger-jsdoc";
 
+// Never scan source and build output together: dist can retain removed files.
+const apiFiles = import.meta.url.endsWith(".ts")
+	? ["./src/**/*.ts"]
+	: ["./dist/**/*.js"];
+
 /** Body of every error response: `{ error: { code, message, details? } }`. */
 const errorSchema = {
 	type: "object",
@@ -25,6 +30,36 @@ const errorSchema = {
 };
 
 /** Identity of the authenticated user (SessionUserSchema of the contracts). */
+const userSchema = {
+	type: "object",
+	required: [
+		"id",
+		"first_name",
+		"last_name",
+		"email",
+		"role",
+		"contract_start_date",
+		"is_active",
+		"must_change_password",
+	],
+	properties: {
+		id: { type: "integer" },
+		first_name: { type: "string" },
+		last_name: { type: "string" },
+		email: { type: "string", format: "email" },
+		phone_number: { type: "string", nullable: true },
+		role: { type: "string", enum: ["admin", "manager", "employee"] },
+		profile_picture: { type: "string", nullable: true },
+		contract_start_date: { type: "string", format: "date" },
+		contract_end_date: { type: "string", format: "date", nullable: true },
+		team_id: { type: "integer", nullable: true },
+		is_active: { type: "boolean" },
+		must_change_password: { type: "boolean" },
+		created_at: { type: "string", format: "date-time" },
+		updated_at: { type: "string", format: "date-time" },
+	},
+};
+
 const sessionUserSchema = {
 	type: "object",
 	required: [
@@ -195,6 +230,7 @@ const swaggerDefinition = {
 		},
 		schemas: {
 			Error: errorSchema,
+			User: userSchema,
 			SessionUser: sessionUserSchema,
 			SessionResponse: sessionResponseSchema,
 			LoginResponse: loginResponseSchema,
@@ -225,5 +261,5 @@ const swaggerDefinition = {
 
 export const swaggerSpec = swaggerJSDoc({
 	definition: swaggerDefinition,
-	apis: ["./src/**/*.ts", "./dist/**/*.js"],
+	apis: apiFiles,
 });

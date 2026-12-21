@@ -46,6 +46,13 @@ export const AUDIT_ACTIONS = {
 	microsoftLinkFailed: "auth.microsoft.link_failed",
 	/** The user removed the link to his Microsoft account. */
 	microsoftUnlinked: "auth.microsoft.unlinked",
+	userCreated: "user.created",
+	userUpdated: "user.updated",
+	userRoleChanged: "user.role.changed",
+	userActivated: "user.activated",
+	userDeactivated: "user.deactivated",
+	temporaryPasswordNotificationFailed:
+		"user.temporary_password.notification_failed",
 } as const;
 
 /** Limits of the `audit_logs` columns. */

@@ -13,10 +13,13 @@ import { logger } from "./config/logger.js";
 import { loadMicrosoftSettings } from "./config/microsoft.js";
 import type { MicrosoftAuthUseCases } from "./controllers/microsoft-auth.controller.js";
 import type { RefreshCookieConfig } from "./controllers/refresh-cookie.js";
+import type { UsersUseCases } from "./controllers/users.controller.js";
 import { systemClock } from "./domain/services/clock.js";
 import type { MicrosoftIdentityProvider } from "./domain/services/microsoft-identity-provider.js";
 import type { PasswordResetNotifier } from "./domain/services/password-reset-notifier.js";
+import type { TemporaryPasswordNotifier } from "./domain/services/temporary-password-notifier.js";
 import { LoggingPasswordResetNotifier } from "./infrastructure/notifications/logging-password-reset-notifier.js";
+import { LoggingTemporaryPasswordNotifier } from "./infrastructure/notifications/logging-temporary-password-notifier.js";
 import { OpenIdMicrosoftIdentityProvider } from "./infrastructure/oauth/openid-microsoft-identity-provider.js";
 import { createAesGcmSecretBox } from "./infrastructure/security/aes-gcm-secret-box.js";
 import { createJwtTokenIssuer } from "./infrastructure/security/jwt-token-issuer.js";
@@ -29,8 +32,11 @@ import { SequelizeRefreshTokenRepository } from "./infrastructure/sequelize/repo
 import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories/sequelize-user.repository.js";
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 import { SequelizeTransactionManager } from "./infrastructure/sequelize/transaction-manager.js";
+import { ActivateUserCommand } from "./usecases/commands/activate-user.command.js";
 import { ChangePasswordCommand } from "./usecases/commands/change-password.command.js";
 import { CompleteMicrosoftSignInCommand } from "./usecases/commands/complete-microsoft-sign-in.command.js";
+import { CreateUserCommand } from "./usecases/commands/create-user.command.js";
+import { DeactivateUserCommand } from "./usecases/commands/deactivate-user.command.js";
 import { LoginCommand } from "./usecases/commands/login.command.js";
 import { LogoutCommand } from "./usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "./usecases/commands/logout-all.command.js";
@@ -39,8 +45,10 @@ import { RequestPasswordResetCommand } from "./usecases/commands/request-passwor
 import { ResetPasswordCommand } from "./usecases/commands/reset-password.command.js";
 import { StartMicrosoftSignInCommand } from "./usecases/commands/start-microsoft-sign-in.command.js";
 import { UnlinkMicrosoftAccountCommand } from "./usecases/commands/unlink-microsoft-account.command.js";
+import { UpdateUserCommand } from "./usecases/commands/update-user.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
-import { ListActiveUsersQuery } from "./usecases/queries/list-active-users.query.js";
+import { GetUserQuery } from "./usecases/queries/get-user.query.js";
+import { ListUsersQuery } from "./usecases/queries/list-users.query.js";
 import { AuditService } from "./usecases/services/audit.service.js";
 import { SessionIssuer } from "./usecases/services/session-issuer.service.js";
 
@@ -68,7 +76,8 @@ export interface AppDependencies {
 	frontendUrl: string;
 	/** Resolves the user of an access token (used by requireAuth). */
 	authenticate: AuthenticateAccessTokenQuery;
-	listActiveUsers: ListActiveUsersQuery;
+	/** Users resource (GET/POST /api/users, GET/PATCH/DELETE /api/users/:id). */
+	users: UsersUseCases;
 	/**
 	 * Settings of the refresh token cookie. Not a use case, but it depends on
 	 * the environment like the adapters, so it is wired here too.
@@ -89,6 +98,11 @@ export interface CreateDependenciesOptions {
 	 * tests pass the in-memory fake.
 	 */
 	microsoftIdentityProvider?: MicrosoftIdentityProvider | null;
+	/**
+	 * Delivers the temporary passwords of new accounts. Defaults to the
+	 * logging placeholder; the tests pass an in-memory one to read them.
+	 */
+	temporaryPasswordNotifier?: TemporaryPasswordNotifier;
 }
 
 /** Wires the production adapters into the use cases. */
@@ -109,6 +123,9 @@ export function createDependencies(
 	// TODO(mailer): replace the logging placeholder with a real email adapter.
 	const passwordResetNotifier =
 		options.passwordResetNotifier ?? new LoggingPasswordResetNotifier(logger);
+	const temporaryPasswordNotifier =
+		options.temporaryPasswordNotifier ??
+		new LoggingTemporaryPasswordNotifier(logger);
 	// Microsoft settings (redirect and frontend URLs), validated at startup.
 	const microsoftSettings = loadMicrosoftSettings();
 	const microsoftProvider =
@@ -214,7 +231,27 @@ export function createDependencies(
 			: null,
 		frontendUrl: microsoftSettings.frontendUrl,
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
-		listActiveUsers: new ListActiveUsersQuery(users),
+		users: {
+			listUsers: new ListUsersQuery(users),
+			getUser: new GetUserQuery(users),
+			createUser: new CreateUserCommand({
+				users,
+				passwords: scryptPasswordHasher,
+				opaqueTokens: cryptoOpaqueTokenGenerator,
+				notifier: temporaryPasswordNotifier,
+				transactions,
+				audit,
+			}),
+			updateUser: new UpdateUserCommand({ users, transactions, audit }),
+			activateUser: new ActivateUserCommand({ users, transactions, audit }),
+			deactivateUser: new DeactivateUserCommand({
+				users,
+				refreshTokens,
+				transactions,
+				clock: systemClock,
+				audit,
+			}),
+		},
 		refreshCookie: { secure: session.refreshCookieSecure },
 	};
 }

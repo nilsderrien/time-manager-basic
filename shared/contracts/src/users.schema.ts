@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { IdSchema, paginatedResponseSchema, paginationFields } from './common.schema.js';
 
 export const UserRoleSchema = z.enum(['admin', 'manager', 'employee']);
 
@@ -45,7 +46,40 @@ export const CreateUserSchema = z.object({
   team_id: z.number().int().positive().nullable().optional(),
 });
 
+// Only an admin changes a role (checked by the use case).
+export const UpdateUserSchema = z.strictObject({
+  first_name: userFields.first_name.optional(),
+  last_name: userFields.last_name.optional(),
+  email: userFields.email.optional(),
+  phone_number: userFields.phone_number.optional(),
+  role: UserRoleSchema.optional(),
+  profile_picture: userFields.profile_picture.optional(),
+  contract_start_date: userFields.contract_start_date.optional(),
+  contract_end_date: userFields.contract_end_date.optional(),
+  team_id: userFields.team_id.optional(),
+});
+
+/** Query of `GET /api/users`: pagination and filters. */
+export const ListUsersQuerySchema = z.strictObject({
+  ...paginationFields,
+  search: z.string().trim().min(1).max(100).optional(),
+  role: UserRoleSchema.optional(),
+  teamId: IdSchema.optional(),
+  departmentId: IdSchema.optional(),
+  isActive: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+});
+
+export const UserPageSchema = paginatedResponseSchema(UserSchema);
+
+export const SetUserActiveSchema = z.strictObject({ is_active: z.literal(true) });
+
 export type UserRole = z.infer<typeof UserRoleSchema>;
 export type UserSummary = z.infer<typeof UserSummarySchema>;
 export type User = z.infer<typeof UserSchema>;
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
+export type ListUsersQuery = z.infer<typeof ListUsersQuerySchema>;
+export type UserPage = z.infer<typeof UserPageSchema>;
+export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;

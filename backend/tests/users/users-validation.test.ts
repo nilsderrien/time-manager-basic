@@ -78,7 +78,6 @@ describe("POST /api/users request validation", () => {
 			"admin",
 		);
 
-		assert.equal(response.status, 501);
-		assert.equal(response.body.error.code, "NOT_IMPLEMENTED");
+		assert.equal(response.status, 201);
 	});
 });

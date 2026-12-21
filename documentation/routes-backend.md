@@ -57,17 +57,17 @@ Variables : `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_TENANT_
 
 Ces routes couvrent la consultation, la création, la modification et la suppression des utilisateurs.
 
-| État | Méthode | Route | Fonction |
-|---|---|---|---|
-| 🟡 | `GET` | `/users` | Lister les utilisateurs actifs ; le périmètre des managers n’est pas encore limité à leurs équipes |
-| 🟡 | `POST` | `/users` | Créer un utilisateur ; route montée et validée, mais répond actuellement `501 NOT_IMPLEMENTED` |
-| ⬜ | `GET` | `/users/me` | Récupérer son propre profil |
-| ⬜ | `PATCH` | `/users/me` | Modifier son propre profil |
-| ⬜ | `DELETE` | `/users/me` | Demander la suppression de son compte |
-| ⬜ | `GET` | `/users/:userId` | Consulter un utilisateur précis |
-| ⬜ | `PATCH` | `/users/:userId` | Modifier un utilisateur |
-| ⬜ | `DELETE` | `/users/:userId` | Supprimer ou désactiver un utilisateur |
-| ⬜ | `PATCH` | `/users/:userId/status` | Activer ou désactiver un compte |
+| Méthode | Route | Fonction |
+|---|---|---|
+| `GET` | `/users` | Lister les utilisateurs du périmètre (paginé) |
+| `POST` | `/users` | Créer un utilisateur, notamment par un manager |
+| `GET` | `/users/me` | Récupérer son propre profil |
+| `PATCH` | `/users/me` | Modifier son propre profil |
+| `DELETE` | `/users/me` | Demander la suppression de son compte |
+| `GET` | `/users/:userId` | Consulter un utilisateur précis |
+| `PATCH` | `/users/:userId` | Modifier un utilisateur |
+| `PATCH` | `/users/:userId/status` | Réactiver un compte désactivé (`{ "is_active": true }`) |
+| `DELETE` | `/users/:userId` | Désactiver un utilisateur (suppression douce, sessions révoquées) |
 
 **Paramètres utiles pour `GET /users` :** `search`, `role`, `teamId`, `departmentId`, `isActive`, `page` et `limit`.
 

@@ -8,8 +8,10 @@
 import type {
 	SessionUser,
 	UserCredentials,
-	UserSummary,
+	UserRecord,
+	UserRole,
 } from "../entities/user.js";
+import type { PageRequest, PageSlice } from "../pagination.js";
 import type { TransactionOptions } from "../transaction.js";
 
 export interface UserRepository {
@@ -44,6 +46,61 @@ export interface UserRepository {
 		options?: TransactionOptions,
 	): Promise<void>;
 
-	/** Lists the active users, ordered by id, without sensitive columns. */
-	listActiveSummaries(): Promise<UserSummary[]>;
+	/** Lists one page of accounts matching the filter, ordered by id. */
+	listRecords(
+		filter: UserListFilter,
+		page: PageRequest,
+	): Promise<PageSlice<UserRecord>>;
+
+	/** Finds an account by id, active or not. */
+	findRecordById(id: number): Promise<UserRecord | null>;
+
+	/** Ids of the teams led by a manager (`teams.id_manager`). */
+	findLedTeamIds(managerId: number): Promise<number[]>;
+
+	/**
+	 * Creates an account with its (temporary) password hash and
+	 * `must_change_password = true`. A duplicate email (case-insensitive)
+	 * raises a unique constraint error, translated to 409 by the error handler.
+	 */
+	createRecord(
+		input: NewUserRecord,
+		passwordHash: string,
+		options?: TransactionOptions,
+	): Promise<UserRecord>;
+
+	/** Updates the given fields; returns null when the account is missing. */
+	updateRecord(
+		id: number,
+		patch: UserRecordPatch,
+		options?: TransactionOptions,
+	): Promise<UserRecord | null>;
 }
+
+/** Filters of a users listing. */
+export interface UserListFilter {
+	/** Restricts to the members of these teams; null means no restriction. */
+	scopeTeamIds: number[] | null;
+	search?: string;
+	role?: UserRole;
+	teamId?: number;
+	departmentId?: number;
+	isActive?: boolean;
+}
+
+/** Fields of a new account. */
+export type NewUserRecord = Pick<
+	UserRecord,
+	| "first_name"
+	| "last_name"
+	| "email"
+	| "phone_number"
+	| "profile_picture"
+	| "role"
+	| "contract_start_date"
+	| "contract_end_date"
+	| "team_id"
+>;
+
+/** Updatable fields of an account. */
+export type UserRecordPatch = Partial<NewUserRecord & { is_active: boolean }>;

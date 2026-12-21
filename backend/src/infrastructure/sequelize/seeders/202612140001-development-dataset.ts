@@ -18,7 +18,7 @@ import { hashPassword } from "../../security/password.js";
 import { inTransaction, type Migration } from "../migration.js";
 
 /** Development password shared by every seeded account. */
-export const DEVELOPMENT_PASSWORD = "Password123!";
+export const DEVELOPMENT_PASSWORD = "password";
 
 /** Seeded accounts; emails also identify the rows removed by `down`. */
 const USERS = [

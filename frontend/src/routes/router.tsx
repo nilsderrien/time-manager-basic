@@ -4,6 +4,7 @@ import ProtectedRoute from '../features/auth/ProtectedRoute';
 import KpiDashboardPage from '../features/kpi/KpiDashboardPage';
 import TeamsPage from '../features/teams/TeamsPage';
 import ClockPage from '../features/time/ClockPage';
+import UserFormPage from '../features/users/UserFormPage';
 import UsersPage from '../features/users/UsersPage';
 
 export const router = createBrowserRouter([
@@ -16,8 +17,15 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute roles={['manager']} />, // managers uniquement
     children: [
       { path: '/dashboard', element: <KpiDashboardPage /> },
-      { path: '/users', element: <UsersPage /> },
       { path: '/teams', element: <TeamsPage /> },
+    ],
+  },
+  {
+    element: <ProtectedRoute roles={['manager', 'admin']} />, // gestion des utilisateurs
+    children: [
+      { path: '/users', element: <UsersPage /> },
+      { path: '/users/new', element: <UserFormPage /> },
+      { path: '/users/:id/edit', element: <UserFormPage /> },
     ],
   },
 ]);

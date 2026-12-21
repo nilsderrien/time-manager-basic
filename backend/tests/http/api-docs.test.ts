@@ -41,12 +41,7 @@ function servedRoutes(stack: RouterLayer[]): string[] {
  * Served routes deliberately left out of the specification, with the reason.
  * Keep this list short: a route leaves it as soon as it is implemented.
  */
-const UNDOCUMENTED_ON_PURPOSE = new Map([
-	// Placeholder answering 501 NOT_IMPLEMENTED until the users use cases of
-	// Phase 4: documenting it now would advertise a contract that does not
-	// exist yet (see documentation/tests.md).
-	["POST /api/users", "not implemented yet (501)"],
-]);
+const UNDOCUMENTED_ON_PURPOSE = new Map<string, string>();
 
 /** Lists the "METHOD /api/path" pairs of the OpenAPI specification. */
 function documentedRoutes(): string[] {

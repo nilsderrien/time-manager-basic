@@ -1,30 +1,96 @@
 /**
- * HTTP controller of the users resource.
- *
- * Temporary implementation: authentication, authorization and the full CRUD
- * arrive in Phases 3 and 4 of the backend plan.
+ * HTTP controller of the users resource: thin handlers around the use cases.
+ * The current user always comes from the access token, never from the body.
  */
-import type { RequestHandler } from "express";
-import { AppError } from "../errors/app-error.js";
-import type { ListActiveUsersQuery } from "../usecases/queries/list-active-users.query.js";
-import { toUserSummaryDto } from "./dto/user.dto.js";
+import { idParamsSchema } from "@time-manager/contracts/common";
+import {
+	type CreateUserInput,
+	ListUsersQuerySchema,
+	type UpdateUserInput,
+} from "@time-manager/contracts/users";
+import type { Request, RequestHandler } from "express";
+import { mapPage } from "../domain/pagination.js";
+import { getAuthenticatedUser } from "../middlewares/authenticate.js";
+import {
+	validatedParams,
+	validatedQuery,
+} from "../middlewares/validate-request.js";
+import type { ActivateUserCommand } from "../usecases/commands/activate-user.command.js";
+import type { CreateUserCommand } from "../usecases/commands/create-user.command.js";
+import type { DeactivateUserCommand } from "../usecases/commands/deactivate-user.command.js";
+import type { UpdateUserCommand } from "../usecases/commands/update-user.command.js";
+import type { GetUserQuery } from "../usecases/queries/get-user.query.js";
+import type { ListUsersQuery } from "../usecases/queries/list-users.query.js";
+import { toUserDto } from "./dto/user.dto.js";
 
-/** Builds the users handlers around their use cases. */
-export function createUsersController(listActiveUsers: ListActiveUsersQuery) {
-	/** GET /api/users: active users, non-sensitive columns only. */
-	const list: RequestHandler = async (_request, response) => {
-		const users = await listActiveUsers.execute();
-		response.json(users.map(toUserSummaryDto));
-	};
+export const userIdParamsSchema = idParamsSchema("userId");
+export { ListUsersQuerySchema };
 
-	/** POST /api/users: validated body, creation not implemented yet. */
-	const create: RequestHandler = () => {
-		throw new AppError(
-			"La création des utilisateurs n’est pas encore implémentée",
-			501,
-			"NOT_IMPLEMENTED",
+export interface UsersUseCases {
+	listUsers: ListUsersQuery;
+	getUser: GetUserQuery;
+	createUser: CreateUserCommand;
+	updateUser: UpdateUserCommand;
+	deactivateUser: DeactivateUserCommand;
+	activateUser: ActivateUserCommand;
+}
+
+export function createUsersController(useCases: UsersUseCases) {
+	const actor = (request: Request) => getAuthenticatedUser(request);
+	const userId = (request: Request) =>
+		validatedParams(request, userIdParamsSchema).userId;
+
+	/** GET /api/users: a page of users in the actor's scope. */
+	const list: RequestHandler = async (request, response) => {
+		const page = await useCases.listUsers.execute(
+			actor(request),
+			validatedQuery(request, ListUsersQuerySchema),
 		);
+		response.json(mapPage(page, toUserDto));
 	};
 
-	return { list, create };
+	/** GET /api/users/:userId. */
+	const get: RequestHandler = async (request, response) => {
+		const user = await useCases.getUser.execute(
+			actor(request),
+			userId(request),
+		);
+		response.json(toUserDto(user));
+	};
+
+	/** POST /api/users. */
+	const create: RequestHandler = async (request, response) => {
+		const user = await useCases.createUser.execute(
+			actor(request),
+			request.body as CreateUserInput,
+		);
+		response.status(201).json(toUserDto(user));
+	};
+
+	/** PATCH /api/users/:userId. */
+	const update: RequestHandler = async (request, response) => {
+		const user = await useCases.updateUser.execute(
+			actor(request),
+			userId(request),
+			request.body as UpdateUserInput,
+		);
+		response.json(toUserDto(user));
+	};
+
+	/** DELETE /api/users/:userId: soft deletion (deactivation). */
+	const remove: RequestHandler = async (request, response) => {
+		await useCases.deactivateUser.execute(actor(request), userId(request));
+		response.status(204).end();
+	};
+
+	/** PATCH /api/users/:userId/status: reactivation. */
+	const activate: RequestHandler = async (request, response) => {
+		const user = await useCases.activateUser.execute(
+			actor(request),
+			userId(request),
+		);
+		response.json(toUserDto(user));
+	};
+
+	return { list, get, create, update, remove, activate };
 }

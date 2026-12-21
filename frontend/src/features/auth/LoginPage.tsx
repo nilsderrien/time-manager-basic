@@ -16,12 +16,12 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const { data } = await api.post<{ token: string; role: Role }>('/login', {
-        email,
-        password,
-      });
-      setSession(data.token, data.role);
-      navigate(data.role === 'employee' ? '/' : '/dashboard');
+      const { data } = await api.post<{
+        access_token: string;
+        user: { role: Role };
+      }>('/auth/login', { email, password });
+      setSession(data.access_token, data.user.role);
+      navigate(data.user.role === 'employee' ? '/' : '/dashboard');
     } catch (err) {
       setError(
         isAxiosError(err) && err.response?.status === 401

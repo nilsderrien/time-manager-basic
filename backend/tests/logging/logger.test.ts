@@ -19,11 +19,17 @@ describe("structured logging", () => {
 			},
 		});
 		const testLogger = createLogger("debug", destination);
-		const server = createApp(
-			async () => {},
-			testLogger,
-			createFakeDependencies(),
-		).listen(0);
+		// A use case failing unexpectedly answers 500, which is not logged.
+		const dependencies = createFakeDependencies();
+		const failing = {
+			execute: async () => {
+				throw new Error("unexpected failure");
+			},
+		} as unknown as typeof dependencies.users.createUser;
+		const server = createApp(async () => {}, testLogger, {
+			...dependencies,
+			users: { ...dependencies.users, createUser: failing },
+		}).listen(0);
 
 		try {
 			const { port } = server.address() as AddressInfo;
@@ -54,7 +60,7 @@ describe("structured logging", () => {
 					}),
 				},
 			);
-			assert.equal(unimplementedResponse.status, 501);
+			assert.equal(unimplementedResponse.status, 500);
 
 			await new Promise<void>((resolve, reject) => {
 				testLogger.flush((error) => {
