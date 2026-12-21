@@ -7,6 +7,11 @@
  */
 import swaggerJSDoc from "swagger-jsdoc";
 
+// Never scan source and build output together: dist can retain removed files.
+const apiFiles = import.meta.url.endsWith(".ts")
+	? ["./src/**/*.ts"]
+	: ["./dist/**/*.js"];
+
 /** Body of every error response: `{ error: { code, message, details? } }`. */
 const errorSchema = {
 	type: "object",
@@ -256,5 +261,5 @@ const swaggerDefinition = {
 
 export const swaggerSpec = swaggerJSDoc({
 	definition: swaggerDefinition,
-	apis: ["./src/**/*.ts", "./dist/**/*.js"],
+	apis: apiFiles,
 });
