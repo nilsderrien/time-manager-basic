@@ -66,6 +66,7 @@ Ces routes couvrent la consultation, la création, la modification et la suppres
 | `DELETE` | `/users/me` | Demander la suppression de son compte |
 | `GET` | `/users/:userId` | Consulter un utilisateur précis |
 | `PATCH` | `/users/:userId` | Modifier un utilisateur |
+| `PATCH` | `/users/:userId/status` | Réactiver un compte désactivé (`{ "is_active": true }`) |
 | `DELETE` | `/users/:userId` | Désactiver un utilisateur (suppression douce, sessions révoquées) |
 
 **Paramètres utiles pour `GET /users` :** `search`, `role`, `teamId`, `departmentId`, `isActive`, `page` et `limit`.

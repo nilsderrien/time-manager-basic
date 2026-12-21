@@ -15,6 +15,7 @@ import {
 	validatedParams,
 	validatedQuery,
 } from "../middlewares/validate-request.js";
+import type { ActivateUserCommand } from "../usecases/commands/activate-user.command.js";
 import type { CreateUserCommand } from "../usecases/commands/create-user.command.js";
 import type { DeactivateUserCommand } from "../usecases/commands/deactivate-user.command.js";
 import type { UpdateUserCommand } from "../usecases/commands/update-user.command.js";
@@ -31,6 +32,7 @@ export interface UsersUseCases {
 	createUser: CreateUserCommand;
 	updateUser: UpdateUserCommand;
 	deactivateUser: DeactivateUserCommand;
+	activateUser: ActivateUserCommand;
 }
 
 export function createUsersController(useCases: UsersUseCases) {
@@ -81,5 +83,14 @@ export function createUsersController(useCases: UsersUseCases) {
 		response.status(204).end();
 	};
 
-	return { list, get, create, update, remove };
+	/** PATCH /api/users/:userId/status: reactivation. */
+	const activate: RequestHandler = async (request, response) => {
+		const user = await useCases.activateUser.execute(
+			actor(request),
+			userId(request),
+		);
+		response.json(toUserDto(user));
+	};
+
+	return { list, get, create, update, remove, activate };
 }

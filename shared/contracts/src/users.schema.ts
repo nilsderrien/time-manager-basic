@@ -74,6 +74,8 @@ export const ListUsersQuerySchema = z.strictObject({
 
 export const UserPageSchema = paginatedResponseSchema(UserSchema);
 
+export const SetUserActiveSchema = z.strictObject({ is_active: z.literal(true) });
+
 export type UserRole = z.infer<typeof UserRoleSchema>;
 export type UserSummary = z.infer<typeof UserSummarySchema>;
 export type User = z.infer<typeof UserSchema>;

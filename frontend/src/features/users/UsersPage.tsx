@@ -8,7 +8,7 @@ import {
   canEditUser,
   ROLE_LABELS,
 } from './permissions';
-import { deactivateUser, listUsers } from './users.api';
+import { deactivateUser, listUsers, reactivateUser } from './users.api';
 
 const PAGE_SIZE = 20;
 
@@ -57,6 +57,18 @@ export default function UsersPage() {
     setBusyId(user.id);
     try {
       await deactivateUser(user.id);
+      await load();
+    } catch {
+      setError('Action impossible (droits insuffisants ou erreur serveur).');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const onReactivate = async (user: User) => {
+    setBusyId(user.id);
+    try {
+      await reactivateUser(user.id);
       await load();
     } catch {
       setError('Action impossible (droits insuffisants ou erreur serveur).');
@@ -149,6 +161,15 @@ export default function UsersPage() {
                     onClick={() => onDeactivate(user)}
                   >
                     Désactiver
+                  </button>
+                ) : null}
+                {!user.is_active && canDeactivateUser(role, user) ? (
+                  <button
+                    type="button"
+                    disabled={busyId === user.id}
+                    onClick={() => onReactivate(user)}
+                  >
+                    Réactiver
                   </button>
                 ) : null}
               </td>

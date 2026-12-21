@@ -49,6 +49,7 @@ export const AUDIT_ACTIONS = {
 	userCreated: "user.created",
 	userUpdated: "user.updated",
 	userRoleChanged: "user.role.changed",
+	userActivated: "user.activated",
 	userDeactivated: "user.deactivated",
 	temporaryPasswordNotificationFailed:
 		"user.temporary_password.notification_failed",

@@ -32,6 +32,7 @@ import { SequelizeRefreshTokenRepository } from "./infrastructure/sequelize/repo
 import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories/sequelize-user.repository.js";
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 import { SequelizeTransactionManager } from "./infrastructure/sequelize/transaction-manager.js";
+import { ActivateUserCommand } from "./usecases/commands/activate-user.command.js";
 import { ChangePasswordCommand } from "./usecases/commands/change-password.command.js";
 import { CompleteMicrosoftSignInCommand } from "./usecases/commands/complete-microsoft-sign-in.command.js";
 import { CreateUserCommand } from "./usecases/commands/create-user.command.js";
@@ -242,6 +243,7 @@ export function createDependencies(
 				audit,
 			}),
 			updateUser: new UpdateUserCommand({ users, transactions, audit }),
+			activateUser: new ActivateUserCommand({ users, transactions, audit }),
 			deactivateUser: new DeactivateUserCommand({
 				users,
 				refreshTokens,

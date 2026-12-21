@@ -8,6 +8,7 @@
  */
 import {
 	CreateUserSchema,
+	SetUserActiveSchema,
 	UpdateUserSchema,
 } from "@time-manager/contracts/users";
 import { type RequestHandler, Router } from "express";
@@ -255,6 +256,55 @@ export function createUsersRouter(
 		withId,
 		validateBody(UpdateUserSchema),
 		controller.update,
+	);
+
+	/**
+	 * @openapi
+	 * /api/users/{userId}/status:
+	 *   patch:
+	 *     tags: [Utilisateurs]
+	 *     summary: Réactive un compte désactivé
+	 *     description: >-
+	 *       Même périmètre que la désactivation. L'utilisateur doit se
+	 *       reconnecter (ses sessions restent révoquées). Action auditée.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: path
+	 *         name: userId
+	 *         required: true
+	 *         schema: { type: integer }
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             type: object
+	 *             required: [is_active]
+	 *             properties:
+	 *               is_active: { type: boolean, enum: [true] }
+	 *     responses:
+	 *       200:
+	 *         description: Compte réactivé
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/User'
+	 *       400:
+	 *         description: Corps invalide
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 *       403:
+	 *         $ref: '#/components/responses/Forbidden'
+	 *       404:
+	 *         description: Utilisateur introuvable ou hors périmètre
+	 */
+	router.patch(
+		"/users/:userId/status",
+		...managersOnly,
+		withId,
+		validateBody(SetUserActiveSchema),
+		controller.activate,
 	);
 	router.delete("/users/:userId", ...managersOnly, withId, controller.remove);
 

@@ -8,6 +8,7 @@ import type { AuditEntry } from "../../src/domain/audit.js";
 import type { Actor } from "../../src/domain/authorization.js";
 import { ForbiddenError, NotFoundError } from "../../src/domain/errors.js";
 import { InMemoryTemporaryPasswordNotifier } from "../../src/infrastructure/notifications/in-memory-temporary-password-notifier.js";
+import { ActivateUserCommand } from "../../src/usecases/commands/activate-user.command.js";
 import { CreateUserCommand } from "../../src/usecases/commands/create-user.command.js";
 import { DeactivateUserCommand } from "../../src/usecases/commands/deactivate-user.command.js";
 import { UpdateUserCommand } from "../../src/usecases/commands/update-user.command.js";
@@ -76,6 +77,11 @@ function setup() {
 			audit: auditTrail,
 		}),
 		update: new UpdateUserCommand({
+			users,
+			transactions: immediateTransactions,
+			audit: auditTrail,
+		}),
+		activate: new ActivateUserCommand({
 			users,
 			transactions: immediateTransactions,
 			audit: auditTrail,
@@ -292,5 +298,21 @@ describe("DeactivateUserCommand", () => {
 		await assert.rejects(ctx.deactivate.execute(admin, 1), ForbiddenError);
 		await assert.rejects(ctx.deactivate.execute(manager, 5), NotFoundError);
 		await assert.rejects(ctx.deactivate.execute(employee, 4), NotFoundError);
+	});
+});
+
+describe("ActivateUserCommand", () => {
+	it("reactivates a deactivated user in scope and audits it", async () => {
+		const ctx = setup();
+		await ctx.deactivate.execute(manager, 3);
+		const user = await ctx.activate.execute(manager, 3);
+		assert.equal(user.is_active, true);
+		assert.equal(ctx.audit.at(-1)?.action, "user.activated");
+	});
+
+	it("hides out-of-scope users and refuses employees", async () => {
+		const ctx = setup();
+		await assert.rejects(ctx.activate.execute(manager, 5), NotFoundError);
+		await assert.rejects(ctx.activate.execute(employee, 4), NotFoundError);
 	});
 });

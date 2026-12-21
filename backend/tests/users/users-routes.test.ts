@@ -311,6 +311,44 @@ describe("users routes on the database", databaseSuite, () => {
 			assert.equal(login.status, 401);
 		});
 
+		it("reactivates a deactivated user, who can log in again", async () => {
+			const id = cast.employee.user.id;
+			await cast.manager.delete(`/api/users/${id}`);
+			const path = `/api/users/${id}/status`;
+			const response = await cast.manager.patch(path, { is_active: true });
+			assert.equal(response.status, 200);
+			assert.equal(response.body.is_active, true);
+			assert.equal(
+				await AuditLog.count({ where: { action: "user.activated" } }),
+				1,
+			);
+			const login = await server.request("POST", "/api/auth/login", {
+				body: { email: cast.employee.user.email, password: TEST_PASSWORD },
+			});
+			assert.equal(login.status, 200);
+			assert.equal(
+				(await cast.manager.patch(path, { is_active: "x" })).status,
+				400,
+			);
+			assert.equal(
+				(await cast.employee.patch(path, { is_active: true })).status,
+				403,
+			);
+			assert.equal(
+				(await server.request("PATCH", path, { body: {} })).status,
+				401,
+			);
+			const stranger = await outsider();
+			assert.equal(
+				(
+					await cast.manager.patch(`/api/users/${stranger.id}/status`, {
+						is_active: true,
+					})
+				).status,
+				404,
+			);
+		});
+
 		it("returns 404 outside the perimeter and 403 on himself", async () => {
 			const stranger = await outsider();
 			assert.equal(

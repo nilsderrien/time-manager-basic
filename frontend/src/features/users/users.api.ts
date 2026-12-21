@@ -40,3 +40,10 @@ export async function updateUser(
 export async function deactivateUser(id: number): Promise<void> {
   await api.delete(`/users/${id}`);
 }
+
+export async function reactivateUser(id: number): Promise<User> {
+  const { data } = await api.patch<unknown>(`/users/${id}/status`, {
+    is_active: true,
+  });
+  return UserSchema.parse(data);
+}

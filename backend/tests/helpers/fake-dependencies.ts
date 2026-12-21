@@ -13,6 +13,7 @@ import type { SessionUser, UserRole } from "../../src/domain/entities/user.js";
 import type { UserRepository } from "../../src/domain/repositories/user.repository.js";
 import { InMemoryPasswordResetNotifier } from "../../src/infrastructure/notifications/in-memory-password-reset-notifier.js";
 import { InMemoryTemporaryPasswordNotifier } from "../../src/infrastructure/notifications/in-memory-temporary-password-notifier.js";
+import { ActivateUserCommand } from "../../src/usecases/commands/activate-user.command.js";
 import { ChangePasswordCommand } from "../../src/usecases/commands/change-password.command.js";
 import { CreateUserCommand } from "../../src/usecases/commands/create-user.command.js";
 import { DeactivateUserCommand } from "../../src/usecases/commands/deactivate-user.command.js";
@@ -179,6 +180,11 @@ export function createFakeDependencies(
 				audit: { record: async () => {} },
 			}),
 			updateUser: new UpdateUserCommand({
+				users,
+				transactions: immediateTransactions,
+				audit: { record: async () => {} },
+			}),
+			activateUser: new ActivateUserCommand({
 				users,
 				transactions: immediateTransactions,
 				audit: { record: async () => {} },
