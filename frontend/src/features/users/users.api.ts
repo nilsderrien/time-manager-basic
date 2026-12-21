@@ -1,15 +1,21 @@
 import {
   type CreateUserInput,
+  type ListUsersQuery,
   type UpdateUserInput,
   type User,
-  UserDetailListSchema,
+  type UserPage,
+  UserPageSchema,
   UserSchema,
 } from '@time-manager/contracts/users';
 import { api } from '../../lib/api';
 
-export async function listUsers(): Promise<User[]> {
-  const { data } = await api.get<unknown>('/users');
-  return UserDetailListSchema.parse(data);
+export type UserFilters = Partial<
+  Pick<ListUsersQuery, 'search' | 'role' | 'isActive' | 'page' | 'limit'>
+>;
+
+export async function listUsers(filters: UserFilters = {}): Promise<UserPage> {
+  const { data } = await api.get<unknown>('/users', { params: filters });
+  return UserPageSchema.parse(data);
 }
 
 export async function getUser(id: number): Promise<User> {
@@ -30,16 +36,7 @@ export async function updateUser(
   return UserSchema.parse(data);
 }
 
-export async function setUserActive(
-  id: number,
-  isActive: boolean,
-): Promise<User> {
-  const { data } = await api.patch<unknown>(`/users/${id}/status`, {
-    is_active: isActive,
-  });
-  return UserSchema.parse(data);
-}
-
-export async function deleteUser(id: number): Promise<void> {
+/** Soft deletion: the account is deactivated, its history is kept. */
+export async function deactivateUser(id: number): Promise<void> {
   await api.delete(`/users/${id}`);
 }

@@ -68,11 +68,7 @@ export interface RefreshTokenRepository {
 	 * `options.exceptFamilyId` when given (used by "log out everywhere" and
 	 * by a password change).
 	 *
-	 * TODO(KAN-40): the account deactivation use case (PATCH
-	 * /users/:userId/status, DELETE /users/:userId) does not exist yet; it
-	 * must call this method when it lands. Until then a deactivated account
-	 * already loses access: requireAuth and the refresh both re-read
-	 * `is_active` (the refresh also revokes the presented family).
+	 * Also used by the account deactivation (DELETE /users/:userId, KAN-40).
 	 *
 	 * @returns The number of tokens revoked by this call.
 	 */

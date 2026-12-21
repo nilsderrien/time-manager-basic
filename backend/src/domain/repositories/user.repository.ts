@@ -9,8 +9,9 @@ import type {
 	SessionUser,
 	UserCredentials,
 	UserRecord,
-	UserSummary,
+	UserRole,
 } from "../entities/user.js";
+import type { PageRequest, PageSlice } from "../pagination.js";
 import type { TransactionOptions } from "../transaction.js";
 
 export interface UserRepository {
@@ -45,14 +46,11 @@ export interface UserRepository {
 		options?: TransactionOptions,
 	): Promise<void>;
 
-	/** Lists the active users, ordered by id, without sensitive columns. */
-	listActiveSummaries(): Promise<UserSummary[]>;
-
-	/**
-	 * Lists user accounts (active or not) ordered by id. `teamIds` restricts
-	 * the result to the members of those teams; null means no restriction.
-	 */
-	listRecords(teamIds: number[] | null): Promise<UserRecord[]>;
+	/** Lists one page of accounts matching the filter, ordered by id. */
+	listRecords(
+		filter: UserListFilter,
+		page: PageRequest,
+	): Promise<PageSlice<UserRecord>>;
 
 	/** Finds an account by id, active or not. */
 	findRecordById(id: number): Promise<UserRecord | null>;
@@ -60,14 +58,34 @@ export interface UserRepository {
 	/** Ids of the teams led by a manager (`teams.id_manager`). */
 	findLedTeamIds(managerId: number): Promise<number[]>;
 
-	/** Creates an account without password, flagged to set one. */
-	createRecord(input: NewUserRecord): Promise<UserRecord>;
+	/**
+	 * Creates an account with its (temporary) password hash and
+	 * `must_change_password = true`. A duplicate email (case-insensitive)
+	 * raises a unique constraint error, translated to 409 by the error handler.
+	 */
+	createRecord(
+		input: NewUserRecord,
+		passwordHash: string,
+		options?: TransactionOptions,
+	): Promise<UserRecord>;
 
 	/** Updates the given fields; returns null when the account is missing. */
-	updateRecord(id: number, patch: UserRecordPatch): Promise<UserRecord | null>;
+	updateRecord(
+		id: number,
+		patch: UserRecordPatch,
+		options?: TransactionOptions,
+	): Promise<UserRecord | null>;
+}
 
-	/** Deletes an account; returns false when it does not exist. */
-	deleteRecord(id: number): Promise<boolean>;
+/** Filters of a users listing. */
+export interface UserListFilter {
+	/** Restricts to the members of these teams; null means no restriction. */
+	scopeTeamIds: number[] | null;
+	search?: string;
+	role?: UserRole;
+	teamId?: number;
+	departmentId?: number;
+	isActive?: boolean;
 }
 
 /** Fields of a new account. */

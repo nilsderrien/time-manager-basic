@@ -1,43 +1,64 @@
 /**
- * HTTP controller of the users resource: thin handlers around the
- * UsersAdminService, which enforces the rights matrix and the audit.
+ * HTTP controller of the users resource: thin handlers around the use cases.
+ * The current user always comes from the access token, never from the body.
  */
 import { idParamsSchema } from "@time-manager/contracts/common";
-import type {
-	CreateUserInput,
-	UpdateUserInput,
+import {
+	type CreateUserInput,
+	ListUsersQuerySchema,
+	type UpdateUserInput,
 } from "@time-manager/contracts/users";
-import type { RequestHandler } from "express";
+import type { Request, RequestHandler } from "express";
+import { mapPage } from "../domain/pagination.js";
 import { getAuthenticatedUser } from "../middlewares/authenticate.js";
-import { validatedParams } from "../middlewares/validate-request.js";
-import type { UsersAdminService } from "../usecases/services/users-admin.service.js";
+import {
+	validatedParams,
+	validatedQuery,
+} from "../middlewares/validate-request.js";
+import type { CreateUserCommand } from "../usecases/commands/create-user.command.js";
+import type { DeactivateUserCommand } from "../usecases/commands/deactivate-user.command.js";
+import type { UpdateUserCommand } from "../usecases/commands/update-user.command.js";
+import type { GetUserQuery } from "../usecases/queries/get-user.query.js";
+import type { ListUsersQuery } from "../usecases/queries/list-users.query.js";
 import { toUserDto } from "./dto/user.dto.js";
 
 export const userIdParamsSchema = idParamsSchema("userId");
+export { ListUsersQuerySchema };
 
-/** Builds the users handlers around their use cases. */
-export function createUsersController(service: UsersAdminService) {
-	const actor = (request: Parameters<RequestHandler>[0]) =>
-		getAuthenticatedUser(request);
-	const userId = (request: Parameters<RequestHandler>[0]) =>
+export interface UsersUseCases {
+	listUsers: ListUsersQuery;
+	getUser: GetUserQuery;
+	createUser: CreateUserCommand;
+	updateUser: UpdateUserCommand;
+	deactivateUser: DeactivateUserCommand;
+}
+
+export function createUsersController(useCases: UsersUseCases) {
+	const actor = (request: Request) => getAuthenticatedUser(request);
+	const userId = (request: Request) =>
 		validatedParams(request, userIdParamsSchema).userId;
 
-	/** GET /api/users: users in the actor's scope (active or not). */
+	/** GET /api/users: a page of users in the actor's scope. */
 	const list: RequestHandler = async (request, response) => {
-		const users = await service.list(actor(request));
-		response.json(users.map(toUserDto));
+		const page = await useCases.listUsers.execute(
+			actor(request),
+			validatedQuery(request, ListUsersQuerySchema),
+		);
+		response.json(mapPage(page, toUserDto));
 	};
 
 	/** GET /api/users/:userId. */
 	const get: RequestHandler = async (request, response) => {
-		response.json(
-			toUserDto(await service.get(actor(request), userId(request))),
+		const user = await useCases.getUser.execute(
+			actor(request),
+			userId(request),
 		);
+		response.json(toUserDto(user));
 	};
 
 	/** POST /api/users. */
 	const create: RequestHandler = async (request, response) => {
-		const user = await service.create(
+		const user = await useCases.createUser.execute(
 			actor(request),
 			request.body as CreateUserInput,
 		);
@@ -46,7 +67,7 @@ export function createUsersController(service: UsersAdminService) {
 
 	/** PATCH /api/users/:userId. */
 	const update: RequestHandler = async (request, response) => {
-		const user = await service.update(
+		const user = await useCases.updateUser.execute(
 			actor(request),
 			userId(request),
 			request.body as UpdateUserInput,
@@ -54,21 +75,11 @@ export function createUsersController(service: UsersAdminService) {
 		response.json(toUserDto(user));
 	};
 
-	/** PATCH /api/users/:userId/status. */
-	const setStatus: RequestHandler = async (request, response) => {
-		const user = await service.setActive(
-			actor(request),
-			userId(request),
-			(request.body as { is_active: boolean }).is_active,
-		);
-		response.json(toUserDto(user));
-	};
-
-	/** DELETE /api/users/:userId. */
+	/** DELETE /api/users/:userId: soft deletion (deactivation). */
 	const remove: RequestHandler = async (request, response) => {
-		await service.delete(actor(request), userId(request));
+		await useCases.deactivateUser.execute(actor(request), userId(request));
 		response.status(204).end();
 	};
 
-	return { list, get, create, update, setStatus, remove };
+	return { list, get, create, update, remove };
 }

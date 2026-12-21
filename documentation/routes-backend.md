@@ -50,15 +50,14 @@ Ces routes couvrent la consultation, la création, la modification et la suppres
 
 | Méthode | Route | Fonction |
 |---|---|---|
-| `GET` | `/users` | Lister les utilisateurs |
+| `GET` | `/users` | Lister les utilisateurs du périmètre (paginé) |
 | `POST` | `/users` | Créer un utilisateur, notamment par un manager |
 | `GET` | `/users/me` | Récupérer son propre profil |
 | `PATCH` | `/users/me` | Modifier son propre profil |
 | `DELETE` | `/users/me` | Demander la suppression de son compte |
 | `GET` | `/users/:userId` | Consulter un utilisateur précis |
 | `PATCH` | `/users/:userId` | Modifier un utilisateur |
-| `DELETE` | `/users/:userId` | Supprimer ou désactiver un utilisateur |
-| `PATCH` | `/users/:userId/status` | Activer ou désactiver un compte |
+| `DELETE` | `/users/:userId` | Désactiver un utilisateur (suppression douce, sessions révoquées) |
 
 **Paramètres utiles pour `GET /users` :** `search`, `role`, `teamId`, `departmentId`, `isActive`, `page` et `limit`.
 

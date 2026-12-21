@@ -1,24 +1,26 @@
 /**
  * Routes of the users resource, mounted under `/api`.
  *
- * Every route requires an authenticated manager or admin (backend plan D4,
- * section 3.3). The manager scope (only the users of the teams he leads)
- * arrives with the users use cases in Phase 4.
+ * Authentication and role checks run before the validation, so an anonymous
+ * caller learns nothing about the expected payload. The finer scope rules
+ * (a manager limited to the teams he leads, an employee to himself) are
+ * enforced by the use cases.
  */
 import {
 	CreateUserSchema,
-	SetUserActiveSchema,
 	UpdateUserSchema,
 } from "@time-manager/contracts/users";
 import { type RequestHandler, Router } from "express";
 import {
 	type createUsersController,
+	ListUsersQuerySchema,
 	userIdParamsSchema,
 } from "../controllers/users.controller.js";
 import { requireRole } from "../middlewares/authorize.js";
 import {
 	validateBody,
 	validateParams,
+	validateQuery,
 } from "../middlewares/validate-request.js";
 
 /**
@@ -31,65 +33,118 @@ export function createUsersRouter(
 	requireAuth: RequestHandler,
 ): Router {
 	const router = Router();
-	// Authentication and role checks run before the body validation, so an
-	// anonymous caller learns nothing about the expected payload.
 	const managersOnly = [requireAuth, requireRole("manager", "admin")];
+	const withId = validateParams(userIdParamsSchema);
 
 	/**
 	 * @openapi
 	 * /api/users:
 	 *   get:
 	 *     tags: [Utilisateurs]
-	 *     summary: Liste les utilisateurs du périmètre (actifs ou non)
+	 *     summary: Liste paginée des utilisateurs du périmètre
 	 *     description: >-
-	 *       Réservé aux managers et aux administrateurs. Un manager ne voit
-	 *       que les employés des équipes qu'il dirige.
+	 *       Réservé aux managers et aux administrateurs. Un manager ne voit que
+	 *       les membres des équipes qu'il dirige, un admin tous les comptes.
 	 *     security:
 	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: query
+	 *         name: page
+	 *         schema: { type: integer, minimum: 1, default: 1 }
+	 *       - in: query
+	 *         name: limit
+	 *         schema: { type: integer, minimum: 1 }
+	 *       - in: query
+	 *         name: search
+	 *         description: Sous-chaîne du prénom, du nom ou de l'email
+	 *         schema: { type: string }
+	 *       - in: query
+	 *         name: role
+	 *         schema: { type: string, enum: [admin, manager, employee] }
+	 *       - in: query
+	 *         name: teamId
+	 *         schema: { type: integer }
+	 *       - in: query
+	 *         name: departmentId
+	 *         schema: { type: integer }
+	 *       - in: query
+	 *         name: isActive
+	 *         schema: { type: boolean }
 	 *     responses:
 	 *       200:
-	 *         description: Liste des utilisateurs
+	 *         description: Page d'utilisateurs
 	 *         content:
 	 *           application/json:
 	 *             schema:
-	 *               type: array
-	 *               items:
-	 *                 type: object
-	 *                 properties:
-	 *                   id:
-	 *                     type: integer
-	 *                   first_name:
-	 *                     type: string
-	 *                   last_name:
-	 *                     type: string
-	 *                   email:
-	 *                     type: string
-	 *                   role:
-	 *                     type: string
-	 *                   is_active:
-	 *                     type: boolean
+	 *               type: object
+	 *               properties:
+	 *                 data:
+	 *                   type: array
+	 *                   items:
+	 *                     $ref: '#/components/schemas/User'
+	 *                 page:
+	 *                   type: integer
+	 *                 limit:
+	 *                   type: integer
+	 *                 total:
+	 *                   type: integer
+	 *       400:
+	 *         description: Paramètres invalides
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
 	 *       403:
 	 *         $ref: '#/components/responses/Forbidden'
 	 */
-	router.get("/users", ...managersOnly, controller.list);
+	router.get(
+		"/users",
+		...managersOnly,
+		validateQuery(ListUsersQuerySchema),
+		controller.list,
+	);
 
 	/**
 	 * @openapi
 	 * /api/users:
 	 *   post:
 	 *     tags: [Utilisateurs]
-	 *     summary: "Crée un compte (manager : employé de son périmètre)"
+	 *     summary: Crée un compte avec un mot de passe temporaire
+	 *     description: >-
+	 *       Un manager ne crée que des employés dans ses équipes ; un admin tout
+	 *       rôle. Le compte doit changer son mot de passe à la première
+	 *       connexion ; le mot de passe temporaire est envoyé par email.
 	 *     security:
 	 *       - bearerAuth: []
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             type: object
+	 *             required: [first_name, last_name, email, contract_start_date]
+	 *             properties:
+	 *               first_name: { type: string }
+	 *               last_name: { type: string }
+	 *               email: { type: string, format: email }
+	 *               phone_number: { type: string, nullable: true }
+	 *               role: { type: string, enum: [admin, manager, employee] }
+	 *               contract_start_date: { type: string, format: date }
+	 *               contract_end_date: { type: string, format: date, nullable: true }
+	 *               team_id: { type: integer, nullable: true }
 	 *     responses:
 	 *       201:
 	 *         description: Compte créé
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/User'
+	 *       400:
+	 *         description: Corps invalide
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
 	 *       403:
 	 *         $ref: '#/components/responses/Forbidden'
+	 *       409:
+	 *         description: Email déjà utilisé
 	 */
 	router.post(
 		"/users",
@@ -103,93 +158,103 @@ export function createUsersRouter(
 	 * /api/users/{userId}:
 	 *   get:
 	 *     tags: [Utilisateurs]
-	 *     summary: Détail d'un utilisateur du périmètre
+	 *     summary: Détail d'un utilisateur
+	 *     description: >-
+	 *       Soi-même, le manager de l'équipe ou un admin. Tout autre appelant
+	 *       reçoit 404 (l'existence du compte n'est pas révélée).
 	 *     security:
 	 *       - bearerAuth: []
 	 *     parameters:
 	 *       - in: path
 	 *         name: userId
 	 *         required: true
-	 *         schema:
-	 *           type: integer
+	 *         schema: { type: integer }
 	 *     responses:
 	 *       200:
 	 *         description: Utilisateur
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/User'
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
-	 *       403:
-	 *         $ref: '#/components/responses/Forbidden'
+	 *       404:
+	 *         description: Utilisateur introuvable ou hors périmètre
 	 *   patch:
 	 *     tags: [Utilisateurs]
-	 *     summary: Modifie un utilisateur (le rôle est réservé à l'admin)
+	 *     summary: Modifie un utilisateur
+	 *     description: >-
+	 *       Un admin modifie tout compte ; un manager les employés de ses
+	 *       équipes. Seul un admin change un rôle.
 	 *     security:
 	 *       - bearerAuth: []
 	 *     parameters:
 	 *       - in: path
 	 *         name: userId
 	 *         required: true
-	 *         schema:
-	 *           type: integer
+	 *         schema: { type: integer }
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             type: object
+	 *             properties:
+	 *               first_name: { type: string }
+	 *               last_name: { type: string }
+	 *               email: { type: string, format: email }
+	 *               phone_number: { type: string, nullable: true }
+	 *               role: { type: string, enum: [admin, manager, employee] }
+	 *               contract_start_date: { type: string, format: date }
+	 *               contract_end_date: { type: string, format: date, nullable: true }
+	 *               team_id: { type: integer, nullable: true }
 	 *     responses:
 	 *       200:
 	 *         description: Utilisateur modifié
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/User'
+	 *       400:
+	 *         description: Corps invalide
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
 	 *       403:
 	 *         $ref: '#/components/responses/Forbidden'
+	 *       404:
+	 *         description: Utilisateur introuvable ou hors périmètre
+	 *       409:
+	 *         description: Email déjà utilisé
 	 *   delete:
 	 *     tags: [Utilisateurs]
-	 *     summary: Supprime un utilisateur (admin uniquement)
+	 *     summary: Désactive un utilisateur (suppression douce)
+	 *     description: >-
+	 *       Le compte est conservé avec is_active=false, ses sessions sont
+	 *       révoquées et l'action est auditée.
 	 *     security:
 	 *       - bearerAuth: []
 	 *     parameters:
 	 *       - in: path
 	 *         name: userId
 	 *         required: true
-	 *         schema:
-	 *           type: integer
+	 *         schema: { type: integer }
 	 *     responses:
 	 *       204:
-	 *         description: Supprimé
+	 *         description: Compte désactivé
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
 	 *       403:
 	 *         $ref: '#/components/responses/Forbidden'
-	 * /api/users/{userId}/status:
-	 *   patch:
-	 *     tags: [Utilisateurs]
-	 *     summary: Active ou désactive un compte
-	 *     security:
-	 *       - bearerAuth: []
-	 *     parameters:
-	 *       - in: path
-	 *         name: userId
-	 *         required: true
-	 *         schema:
-	 *           type: integer
-	 *     responses:
-	 *       200:
-	 *         description: Compte mis à jour
-	 *       401:
-	 *         $ref: '#/components/responses/Unauthorized'
-	 *       403:
-	 *         $ref: '#/components/responses/Forbidden'
+	 *       404:
+	 *         description: Utilisateur introuvable ou hors périmètre
 	 */
-	const withId = validateParams(userIdParamsSchema);
-	router.get("/users/:userId", ...managersOnly, withId, controller.get);
+	router.get("/users/:userId", requireAuth, withId, controller.get);
 	router.patch(
 		"/users/:userId",
 		...managersOnly,
 		withId,
 		validateBody(UpdateUserSchema),
 		controller.update,
-	);
-	router.patch(
-		"/users/:userId/status",
-		...managersOnly,
-		withId,
-		validateBody(SetUserActiveSchema),
-		controller.setStatus,
 	);
 	router.delete("/users/:userId", ...managersOnly, withId, controller.remove);
 

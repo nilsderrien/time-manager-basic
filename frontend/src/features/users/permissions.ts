@@ -13,11 +13,9 @@ export const canCreateUser = canAccessUsers;
 export const canEditUser = (actor: Role | null, target: User) =>
   actor === 'admin' || (actor === 'manager' && target.role === 'employee');
 
-export const canToggleUser = canEditUser;
-
 export const canChangeRole = (actor: Role | null) => actor === 'admin';
 
-export const canDeleteUser = (actor: Role | null) => actor === 'admin';
+export const canDeactivateUser = canEditUser;
 
 export const ROLE_LABELS: Record<Role, string> = {
   employee: 'Employé',

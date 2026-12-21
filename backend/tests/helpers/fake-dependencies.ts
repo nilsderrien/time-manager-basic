@@ -12,16 +12,20 @@ import type { AppDependencies } from "../../src/composition-root.js";
 import type { SessionUser, UserRole } from "../../src/domain/entities/user.js";
 import type { UserRepository } from "../../src/domain/repositories/user.repository.js";
 import { InMemoryPasswordResetNotifier } from "../../src/infrastructure/notifications/in-memory-password-reset-notifier.js";
+import { InMemoryTemporaryPasswordNotifier } from "../../src/infrastructure/notifications/in-memory-temporary-password-notifier.js";
 import { ChangePasswordCommand } from "../../src/usecases/commands/change-password.command.js";
+import { CreateUserCommand } from "../../src/usecases/commands/create-user.command.js";
+import { DeactivateUserCommand } from "../../src/usecases/commands/deactivate-user.command.js";
 import { LoginCommand } from "../../src/usecases/commands/login.command.js";
 import { LogoutCommand } from "../../src/usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "../../src/usecases/commands/logout-all.command.js";
 import { RefreshSessionCommand } from "../../src/usecases/commands/refresh-session.command.js";
 import { RequestPasswordResetCommand } from "../../src/usecases/commands/request-password-reset.command.js";
 import { ResetPasswordCommand } from "../../src/usecases/commands/reset-password.command.js";
+import { UpdateUserCommand } from "../../src/usecases/commands/update-user.command.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
-import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
-import { UsersAdminService } from "../../src/usecases/services/users-admin.service.js";
+import { GetUserQuery } from "../../src/usecases/queries/get-user.query.js";
+import { ListUsersQuery } from "../../src/usecases/queries/list-users.query.js";
 import { memoryResetTokenRepository } from "./memory-reset-tokens.js";
 import {
 	createMemorySessions,
@@ -70,27 +74,18 @@ export function fakeUserRepository(): UserRepository {
 			users.find((user) => user.id === id) ?? null,
 		findActiveCredentialsById: async () => null,
 		updatePassword: async () => {},
-		listRecords: async () => [],
+		listRecords: async () => ({ rows: [], total: 0 }),
 		findRecordById: async () => null,
 		findLedTeamIds: async () => [],
 		createRecord: async (input) => ({
 			...input,
 			id: 999,
-			profile_picture: null,
 			is_active: true,
 			must_change_password: true,
 			created_at: new Date(0),
 			updated_at: new Date(0),
 		}),
 		updateRecord: async () => null,
-		deleteRecord: async () => false,
-		listActiveSummaries: async () =>
-			users.map(({ id, first_name, last_name, role }) => ({
-				id,
-				first_name,
-				last_name,
-				role,
-			})),
 	};
 }
 
@@ -172,8 +167,30 @@ export function createFakeDependencies(
 		microsoft: null,
 		frontendUrl: "http://localhost/",
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
-		listActiveUsers: new ListActiveUsersQuery(users),
-		usersAdmin: new UsersAdminService(users, { record: async () => {} }),
+		users: {
+			listUsers: new ListUsersQuery(users),
+			getUser: new GetUserQuery(users),
+			createUser: new CreateUserCommand({
+				users,
+				passwords: { hash: async () => "hash", verify: async () => false },
+				opaqueTokens,
+				notifier: new InMemoryTemporaryPasswordNotifier(),
+				transactions: immediateTransactions,
+				audit: { record: async () => {} },
+			}),
+			updateUser: new UpdateUserCommand({
+				users,
+				transactions: immediateTransactions,
+				audit: { record: async () => {} },
+			}),
+			deactivateUser: new DeactivateUserCommand({
+				users,
+				refreshTokens,
+				transactions: immediateTransactions,
+				clock: time.clock,
+				audit: { record: async () => {} },
+			}),
+		},
 		refreshCookie: { secure: false },
 		...overrides,
 	};
