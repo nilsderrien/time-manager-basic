@@ -45,6 +45,11 @@ export function createAuditLogsRouter(
 	 *           minimum: 1
 	 *           maximum: 2147483647
 	 *       - in: query
+	 *         name: gravity
+	 *         schema:
+	 *           type: string
+	 *           enum: [low, medium, high, fatal]
+	 *       - in: query
 	 *         name: from
 	 *         schema:
 	 *           type: string

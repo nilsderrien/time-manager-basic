@@ -45,6 +45,9 @@ export class SequelizeAuditLogRepository implements AuditLogRepository {
 		if (filters.resourceId !== undefined) {
 			conditions.push({ target_id: filters.resourceId });
 		}
+		if (filters.gravity !== undefined) {
+			conditions.push({ gravity: filters.gravity });
+		}
 		if (filters.from !== undefined) {
 			conditions.push({ created_at: { [Op.gte]: new Date(filters.from) } });
 		}

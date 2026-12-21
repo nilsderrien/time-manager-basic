@@ -62,7 +62,7 @@ describe("GET /api/audit-logs", () => {
 
 	it("validates the query and passes parsed filters to the use case", async () => {
 		const response = await get(
-			"/audit-logs?actorId=3&action=user.updated&resourceType=user&resourceId=8&from=2026-12-01T00%3A00%3A00Z&to=2026-12-31T23%3A59%3A59Z&page=2&limit=10",
+			"/audit-logs?actorId=3&action=user.updated&resourceType=user&resourceId=8&gravity=high&from=2026-12-01T00%3A00%3A00Z&to=2026-12-31T23%3A59%3A59Z&page=2&limit=10",
 			"admin",
 		);
 
@@ -79,6 +79,7 @@ describe("GET /api/audit-logs", () => {
 				action: "user.updated",
 				resourceType: "user",
 				resourceId: 8,
+				gravity: "high",
 				from: "2026-12-01T00:00:00Z",
 				to: "2026-12-31T23:59:59Z",
 				page: 2,
@@ -89,6 +90,13 @@ describe("GET /api/audit-logs", () => {
 
 	it("rejects invalid filters for an admin", async () => {
 		const response = await get("/audit-logs?page=invalid", "admin");
+
+		assert.equal(response.status, 400);
+		assert.equal(response.body.error.code, "INVALID_REQUEST_QUERY");
+	});
+
+	it("rejects an unsupported gravity for an admin", async () => {
+		const response = await get("/audit-logs?gravity=urgent", "admin");
 
 		assert.equal(response.status, 400);
 		assert.equal(response.body.error.code, "INVALID_REQUEST_QUERY");

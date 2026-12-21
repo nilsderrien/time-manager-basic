@@ -27,6 +27,7 @@ export interface AuditLogListFilters extends PageRequest {
 	action?: string | undefined;
 	resourceType?: string | undefined;
 	resourceId?: number | undefined;
+	gravity?: AuditGravity | undefined;
 	from?: string | undefined;
 	to?: string | undefined;
 }

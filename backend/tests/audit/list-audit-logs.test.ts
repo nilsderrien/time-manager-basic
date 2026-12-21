@@ -39,6 +39,7 @@ describe("ListAuditLogsQuery", () => {
 			action: "user.updated",
 			resourceType: "user",
 			resourceId: 8,
+			gravity: "high",
 			from: "2026-12-01T00:00:00.000Z",
 			to: "2026-12-31T23:59:59.999Z",
 			page: 2,

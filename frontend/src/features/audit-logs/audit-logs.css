@@ -1,0 +1,138 @@
+.audit-logs-page {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 24px;
+  text-align: left;
+}
+
+.audit-logs-header {
+  margin-bottom: 24px;
+}
+
+.audit-logs-header h1 {
+  margin-top: 0;
+  margin-bottom: 8px;
+}
+
+.audit-logs-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  align-items: end;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.audit-logs-filters label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-h);
+  font-size: 14px;
+}
+
+.audit-logs-filters input,
+.audit-logs-filters select {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-h);
+  background: var(--bg);
+  font: inherit;
+  font-size: 14px;
+}
+
+.audit-logs-filters small {
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.audit-logs-filter-actions,
+.audit-logs-pagination,
+.audit-logs-pagination > div {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.audit-logs-filter-actions {
+  grid-column: 1 / -1;
+}
+
+.audit-logs-page button {
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  color: var(--bg);
+  background: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+}
+
+.audit-logs-page button.secondary {
+  color: var(--text-h);
+  background: var(--bg);
+}
+
+.audit-logs-page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.audit-logs-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.audit-logs-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+
+.audit-logs-table th,
+.audit-logs-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.audit-logs-table th {
+  color: var(--text-h);
+  white-space: nowrap;
+}
+
+.audit-logs-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.audit-logs-status {
+  padding: 20px 0;
+}
+
+.audit-logs-error {
+  margin: 12px 0;
+  color: #b42318;
+}
+
+.audit-logs-pagination {
+  justify-content: space-between;
+  padding: 16px 0;
+}
+
+@media (max-width: 600px) {
+  .audit-logs-page {
+    padding: 16px;
+  }
+
+  .audit-logs-pagination {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

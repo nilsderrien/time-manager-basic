@@ -33,7 +33,7 @@ Les routes sont définies dans `frontend/src/routes/router.tsx`. Une page fronte
 | ⬜ | Administrateur | `/admin/users` | Administration des comptes ; une liste partielle existe sur `/users`, mais cette route n’est pas déclarée |
 | ⬜ | Administrateur | `/admin/departments` | Gestion des départements |
 | ⬜ | Administrateur | `/admin/teams` | Gestion globale des équipes ; une page placeholder existe sur `/teams`, mais cette route n’est pas déclarée |
-| ⬜ | Administrateur | `/admin/audit-logs` | Consultation des journaux d’audit |
+| ✅ | Administrateur | `/admin/audit-logs` | Consultation des journaux d’audit, filtres et pagination (admin uniquement) |
 
 ### Routes actuellement déclarées mais distinctes du périmètre prévu
 
