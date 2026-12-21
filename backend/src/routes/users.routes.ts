@@ -9,6 +9,7 @@
 import {
 	CreateUserSchema,
 	SetUserActiveSchema,
+	UpdateMeSchema,
 	UpdateUserSchema,
 } from "@time-manager/contracts/users";
 import { type RequestHandler, Router } from "express";
@@ -153,6 +154,81 @@ export function createUsersRouter(
 		validateBody(CreateUserSchema),
 		controller.create,
 	);
+
+	/**
+	 * @openapi
+	 * /api/users/me:
+	 *   get:
+	 *     tags: [Utilisateurs]
+	 *     summary: Profil de l'utilisateur connecté
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Profil
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/User'
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 *   patch:
+	 *     tags: [Utilisateurs]
+	 *     summary: Modifie son propre profil
+	 *     description: >-
+	 *       Seuls first_name, last_name et phone_number sont modifiables ;
+	 *       tout autre champ (email, rôle, équipe...) est refusé (400).
+	 *     security:
+	 *       - bearerAuth: []
+	 *     requestBody:
+	 *       required: true
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             type: object
+	 *             additionalProperties: false
+	 *             properties:
+	 *               first_name: { type: string }
+	 *               last_name: { type: string }
+	 *               phone_number: { type: string, nullable: true }
+	 *     responses:
+	 *       200:
+	 *         description: Profil modifié
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               $ref: '#/components/schemas/User'
+	 *       400:
+	 *         description: Corps invalide ou champ interdit
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 *   delete:
+	 *     tags: [Utilisateurs]
+	 *     summary: Supprime (anonymise) son propre compte
+	 *     description: >-
+	 *       RGPD : en une transaction, le nom devient « Utilisateur supprimé »,
+	 *       l'email deleted-<id>@invalid, le téléphone, la photo et le mot de
+	 *       passe sont effacés, les liaisons Microsoft supprimées, les refresh
+	 *       tokens révoqués et le compte désactivé. Les pointages, congés et
+	 *       justificatifs sont conservés. Action auditée.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       204:
+	 *         description: Compte anonymisé
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 *       409:
+	 *         description: Dernier administrateur actif (code LAST_ADMIN)
+	 */
+	router.get("/users/me", requireAuth, controller.getMe);
+	router.patch(
+		"/users/me",
+		requireAuth,
+		validateBody(UpdateMeSchema),
+		controller.updateMe,
+	);
+	router.delete("/users/me", requireAuth, controller.deleteMe);
 
 	/**
 	 * @openapi

@@ -96,6 +96,16 @@ export class SequelizeOAuthAccountRepository implements OAuthAccountRepository {
 	}
 
 	/** Deletes the links of a user for one provider; returns their count. */
+	async deleteAllForUser(
+		userId: number,
+		options: TransactionOptions = {},
+	): Promise<number> {
+		return OAuthAccount.destroy({
+			where: { user_id: userId },
+			...inTransaction(options),
+		});
+	}
+
 	async deleteForUser(
 		userId: number,
 		provider: string,

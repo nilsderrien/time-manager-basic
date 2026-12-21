@@ -64,6 +64,13 @@ export function memoryOAuthAccountRepository(
 			);
 			return duplicate ? null : insert(link);
 		},
+		deleteAllForUser: async (userId) => {
+			const before = rows.length;
+			for (let index = rows.length - 1; index >= 0; index--) {
+				if (rows[index]?.user_id === userId) rows.splice(index, 1);
+			}
+			return before - rows.length;
+		},
 		deleteForUser: async (userId, provider) => {
 			let deleted = 0;
 			for (let index = rows.length - 1; index >= 0; index--) {

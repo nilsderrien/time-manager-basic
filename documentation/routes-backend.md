@@ -62,12 +62,14 @@ Ces routes couvrent la consultation, la création, la modification et la suppres
 | `GET` | `/users` | Lister les utilisateurs du périmètre (paginé) |
 | `POST` | `/users` | Créer un utilisateur, notamment par un manager |
 | `GET` | `/users/me` | Récupérer son propre profil |
-| `PATCH` | `/users/me` | Modifier son propre profil |
-| `DELETE` | `/users/me` | Demander la suppression de son compte |
+| `PATCH` | `/users/me` | Modifier son propre profil (`first_name`, `last_name`, `phone_number` uniquement ; tout autre champ → 400) |
+| `DELETE` | `/users/me` | Supprimer son compte (anonymisation RGPD, 409 `LAST_ADMIN` pour le dernier admin actif) |
 | `GET` | `/users/:userId` | Consulter un utilisateur précis |
 | `PATCH` | `/users/:userId` | Modifier un utilisateur |
 | `PATCH` | `/users/:userId/status` | Réactiver un compte désactivé (`{ "is_active": true }`) |
 | `DELETE` | `/users/:userId` | Désactiver un utilisateur (suppression douce, sessions révoquées) |
+
+**`DELETE /users/me` (RGPD) :** en une transaction, le compte est anonymisé (nom « Utilisateur supprimé », email `deleted-<id>@invalid`, téléphone, photo et mot de passe effacés), les liaisons Microsoft sont supprimées, tous les refresh tokens révoqués et `is_active` passe à `false`. Pointages, congés et justificatifs sont conservés (obligation légale) et l'action est auditée (`user.self_deleted`). Refus 409 `LAST_ADMIN` si le compte est le dernier administrateur actif.
 
 **Paramètres utiles pour `GET /users` :** `search`, `role`, `teamId`, `departmentId`, `isActive`, `page` et `limit`.
 

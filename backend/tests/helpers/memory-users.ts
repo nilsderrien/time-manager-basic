@@ -86,6 +86,25 @@ export function memoryUserRepository(
 			passwordHashes.set(record.id, passwordHash);
 			return record;
 		},
+		lockActiveAdminIds: async () =>
+			rows
+				.filter((row) => row.role === "admin" && row.is_active)
+				.map((row) => row.id),
+		anonymizeRecord: async (id) => {
+			const index = rows.findIndex((row) => row.id === id);
+			const current = rows[index];
+			if (!current) return;
+			rows[index] = {
+				...current,
+				first_name: "Utilisateur",
+				last_name: "supprimé",
+				email: `deleted-${id}@invalid`,
+				phone_number: null,
+				profile_picture: null,
+				is_active: false,
+			};
+			passwordHashes.delete(id);
+		},
 		updateRecord: async (id, patch) => {
 			const index = rows.findIndex((row) => row.id === id);
 			const current = rows[index];

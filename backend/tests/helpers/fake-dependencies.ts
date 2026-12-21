@@ -17,16 +17,19 @@ import { ActivateUserCommand } from "../../src/usecases/commands/activate-user.c
 import { ChangePasswordCommand } from "../../src/usecases/commands/change-password.command.js";
 import { CreateUserCommand } from "../../src/usecases/commands/create-user.command.js";
 import { DeactivateUserCommand } from "../../src/usecases/commands/deactivate-user.command.js";
+import { DeleteOwnAccountCommand } from "../../src/usecases/commands/delete-own-account.command.js";
 import { LoginCommand } from "../../src/usecases/commands/login.command.js";
 import { LogoutCommand } from "../../src/usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "../../src/usecases/commands/logout-all.command.js";
 import { RefreshSessionCommand } from "../../src/usecases/commands/refresh-session.command.js";
 import { RequestPasswordResetCommand } from "../../src/usecases/commands/request-password-reset.command.js";
 import { ResetPasswordCommand } from "../../src/usecases/commands/reset-password.command.js";
+import { UpdateOwnProfileCommand } from "../../src/usecases/commands/update-own-profile.command.js";
 import { UpdateUserCommand } from "../../src/usecases/commands/update-user.command.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { GetUserQuery } from "../../src/usecases/queries/get-user.query.js";
 import { ListUsersQuery } from "../../src/usecases/queries/list-users.query.js";
+import { memoryOAuthAccountRepository } from "./memory-oauth-accounts.js";
 import { memoryResetTokenRepository } from "./memory-reset-tokens.js";
 import {
 	createMemorySessions,
@@ -86,6 +89,8 @@ export function fakeUserRepository(): UserRepository {
 			created_at: new Date(0),
 			updated_at: new Date(0),
 		}),
+		lockActiveAdminIds: async () => [],
+		anonymizeRecord: async () => {},
 		updateRecord: async () => null,
 	};
 }
@@ -187,6 +192,19 @@ export function createFakeDependencies(
 			activateUser: new ActivateUserCommand({
 				users,
 				transactions: immediateTransactions,
+				audit: { record: async () => {} },
+			}),
+			updateOwnProfile: new UpdateOwnProfileCommand({
+				users,
+				transactions: immediateTransactions,
+				audit: { record: async () => {} },
+			}),
+			deleteOwnAccount: new DeleteOwnAccountCommand({
+				users,
+				oauthAccounts: memoryOAuthAccountRepository(),
+				refreshTokens,
+				transactions: immediateTransactions,
+				clock: time.clock,
 				audit: { record: async () => {} },
 			}),
 			deactivateUser: new DeactivateUserCommand({

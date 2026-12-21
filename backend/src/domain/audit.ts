@@ -51,6 +51,8 @@ export const AUDIT_ACTIONS = {
 	userRoleChanged: "user.role.changed",
 	userActivated: "user.activated",
 	userDeactivated: "user.deactivated",
+	/** The user deleted (anonymized) his own account. */
+	userSelfDeleted: "user.self_deleted",
 	temporaryPasswordNotificationFailed:
 		"user.temporary_password.notification_failed",
 } as const;

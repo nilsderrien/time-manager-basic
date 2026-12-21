@@ -4,14 +4,20 @@ import ProtectedRoute from '../features/auth/ProtectedRoute';
 import KpiDashboardPage from '../features/kpi/KpiDashboardPage';
 import TeamsPage from '../features/teams/TeamsPage';
 import ClockPage from '../features/time/ClockPage';
+import MyProfilePage from '../features/users/MyProfilePage';
 import UserFormPage from '../features/users/UserFormPage';
+import UserRedirectPage from '../features/users/UserRedirectPage';
 import UsersPage from '../features/users/UsersPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
     element: <ProtectedRoute />, // connecté, tous rôles
-    children: [{ path: '/', element: <ClockPage /> }],
+    children: [
+      { path: '/', element: <ClockPage /> },
+      { path: '/users/me', element: <MyProfilePage /> },
+      { path: '/users/:id', element: <UserRedirectPage /> },
+    ],
   },
   {
     element: <ProtectedRoute roles={['manager']} />, // managers uniquement

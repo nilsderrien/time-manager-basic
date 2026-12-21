@@ -69,6 +69,19 @@ export interface UserRepository {
 		options?: TransactionOptions,
 	): Promise<UserRecord>;
 
+	/**
+	 * Locks the active admin accounts until the transaction ends and returns
+	 * their ids, so two concurrent deletions cannot both remove the last admin.
+	 */
+	lockActiveAdminIds(options?: TransactionOptions): Promise<number[]>;
+
+	/**
+	 * GDPR erasure of the personal data of an account: name, email, phone,
+	 * picture and password hash are replaced or cleared and the account is
+	 * deactivated. The row (and the time entries pointing to it) is kept.
+	 */
+	anonymizeRecord(id: number, options?: TransactionOptions): Promise<void>;
+
 	/** Updates the given fields; returns null when the account is missing. */
 	updateRecord(
 		id: number,

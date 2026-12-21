@@ -16,7 +16,8 @@ Les routes sont définies dans `frontend/src/routes/router.tsx`. Une page fronte
 | ⬜ | Authentification | `/auth/microsoft/callback` | Retour de connexion Microsoft |
 | 🟡 | Commun | `/` | Pointage (`ClockPage`), page protégée mais encore placeholder |
 | 🟡 | Commun | `/dashboard` | Tableau de bord KPI, réservé aux managers et encore placeholder |
-| ⬜ | Commun | `/profile` | Profil et informations personnelles |
+| ✅ | Commun | `/users/me` | Profil de la personne connectée : consultation, modification (prénom, nom, téléphone) et suppression (anonymisation) du compte |
+| ✅ | Commun | `/users/:id` | Redirige vers `/users/me` si `:id` est l'utilisateur connecté (ou pour un employé) ; sinon vers `/users/:id/edit` pour un manager ou un administrateur |
 | ⬜ | Employé | `/my-time` | Historique et synthèse des heures |
 | ⬜ | Employé | `/time-clock` | Enregistrer une arrivée ou un départ ; le placeholder actuel est sur `/` |
 | ⬜ | Employé | `/my-schedule` | Consulter son planning |

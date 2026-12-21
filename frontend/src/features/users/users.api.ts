@@ -1,6 +1,7 @@
 import {
   type CreateUserInput,
   type ListUsersQuery,
+  type UpdateMeInput,
   type UpdateUserInput,
   type User,
   type UserPage,
@@ -46,4 +47,20 @@ export async function reactivateUser(id: number): Promise<User> {
     is_active: true,
   });
   return UserSchema.parse(data);
+}
+
+export async function getMe(): Promise<User> {
+  const { data } = await api.get<unknown>('/users/me');
+  return UserSchema.parse(data);
+}
+
+/** Self-service edit: first name, last name and phone number only. */
+export async function updateMe(input: UpdateMeInput): Promise<User> {
+  const { data } = await api.patch<unknown>('/users/me', input);
+  return UserSchema.parse(data);
+}
+
+/** GDPR deletion: the account is anonymized, time entries are kept. */
+export async function deleteMe(): Promise<void> {
+  await api.delete('/users/me');
 }
