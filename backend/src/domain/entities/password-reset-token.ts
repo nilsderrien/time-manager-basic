@@ -66,11 +66,7 @@ export interface NewPasswordResetToken {
 
 /** Why a presented reset token cannot be used (internal, never returned). */
 export type ResetTokenRejection =
-	| "wrong_purpose"
-	| "used"
-	| "revoked"
-	| "too_many_attempts"
-	| "expired";
+	"wrong_purpose" | "used" | "revoked" | "too_many_attempts" | "expired";
 
 /**
  * Tells whether `token` can still reset a password at `now`.
