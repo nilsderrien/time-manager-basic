@@ -45,7 +45,17 @@ export const CreateUserSchema = z.object({
   team_id: z.number().int().positive().nullable().optional(),
 });
 
+export const UserDetailListSchema = z.array(UserSchema);
+
+// Role and activation are separate operations: only an admin changes a role.
+export const UpdateUserSchema = CreateUserSchema.omit({ role: true })
+  .partial()
+  .extend({ role: UserRoleSchema.optional() });
+
+export const SetUserActiveSchema = z.object({ is_active: z.boolean() });
+
 export type UserRole = z.infer<typeof UserRoleSchema>;
 export type UserSummary = z.infer<typeof UserSummarySchema>;
 export type User = z.infer<typeof UserSchema>;
 export type CreateUserInput = z.infer<typeof CreateUserSchema>;
+export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;

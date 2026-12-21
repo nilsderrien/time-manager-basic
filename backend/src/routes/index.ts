@@ -63,7 +63,7 @@ export function createApiRouter({
 	);
 	router.use(
 		createUsersRouter(
-			createUsersController(dependencies.listActiveUsers),
+			createUsersController(dependencies.usersAdmin),
 			requireAuth,
 		),
 	);

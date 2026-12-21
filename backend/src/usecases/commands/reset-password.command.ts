@@ -58,7 +58,9 @@ export interface ResetPasswordResult {
 
 /** Why a reset was refused (audit only): token states plus two more. */
 export type ResetFailureReason =
-	ResetTokenRejection | "unknown_token" | "inactive_account";
+	| ResetTokenRejection
+	| "unknown_token"
+	| "inactive_account";
 
 /** Collaborators injected into the command. */
 export interface ResetPasswordDependencies {

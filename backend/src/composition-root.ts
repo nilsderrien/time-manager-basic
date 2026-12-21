@@ -43,6 +43,7 @@ import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-ac
 import { ListActiveUsersQuery } from "./usecases/queries/list-active-users.query.js";
 import { AuditService } from "./usecases/services/audit.service.js";
 import { SessionIssuer } from "./usecases/services/session-issuer.service.js";
+import { UsersAdminService } from "./usecases/services/users-admin.service.js";
 
 /** The use cases exposed to the HTTP layer. */
 export interface AppDependencies {
@@ -69,6 +70,8 @@ export interface AppDependencies {
 	/** Resolves the user of an access token (used by requireAuth). */
 	authenticate: AuthenticateAccessTokenQuery;
 	listActiveUsers: ListActiveUsersQuery;
+	/** Users management (list, create, update, deactivate, delete). */
+	usersAdmin: UsersAdminService;
 	/**
 	 * Settings of the refresh token cookie. Not a use case, but it depends on
 	 * the environment like the adapters, so it is wired here too.
@@ -215,6 +218,7 @@ export function createDependencies(
 		frontendUrl: microsoftSettings.frontendUrl,
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
 		listActiveUsers: new ListActiveUsersQuery(users),
+		usersAdmin: new UsersAdminService(users, audit),
 		refreshCookie: { secure: session.refreshCookieSecure },
 	};
 }

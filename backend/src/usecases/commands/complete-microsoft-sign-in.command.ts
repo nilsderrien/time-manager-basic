@@ -68,7 +68,8 @@ export interface CompleteMicrosoftSignInInput {
 
 /** Outcome of a successful callback. */
 export type CompleteMicrosoftSignInResult =
-	{ mode: "login"; session: IssuedSession } | { mode: "link"; userId: number };
+	| { mode: "login"; session: IssuedSession }
+	| { mode: "link"; userId: number };
 
 /** Collaborators injected into the command. */
 export interface CompleteMicrosoftSignInDependencies {

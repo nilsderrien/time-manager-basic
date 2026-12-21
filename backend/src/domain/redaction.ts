@@ -18,7 +18,12 @@ export const REDACTED = "[REDACTED]";
 
 /** A JSON-compatible value. */
 export type JsonValue =
-	string | number | boolean | null | JsonValue[] | JsonObject;
+	| string
+	| number
+	| boolean
+	| null
+	| JsonValue[]
+	| JsonObject;
 
 /** A JSON object (the shape stored in `audit_logs.changes`). */
 export type JsonObject = { [key: string]: JsonValue };

@@ -21,6 +21,7 @@ import { RequestPasswordResetCommand } from "../../src/usecases/commands/request
 import { ResetPasswordCommand } from "../../src/usecases/commands/reset-password.command.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
+import { UsersAdminService } from "../../src/usecases/services/users-admin.service.js";
 import { memoryResetTokenRepository } from "./memory-reset-tokens.js";
 import {
 	createMemorySessions,
@@ -69,6 +70,20 @@ export function fakeUserRepository(): UserRepository {
 			users.find((user) => user.id === id) ?? null,
 		findActiveCredentialsById: async () => null,
 		updatePassword: async () => {},
+		listRecords: async () => [],
+		findRecordById: async () => null,
+		findLedTeamIds: async () => [],
+		createRecord: async (input) => ({
+			...input,
+			id: 999,
+			profile_picture: null,
+			is_active: true,
+			must_change_password: true,
+			created_at: new Date(0),
+			updated_at: new Date(0),
+		}),
+		updateRecord: async () => null,
+		deleteRecord: async () => false,
 		listActiveSummaries: async () =>
 			users.map(({ id, first_name, last_name, role }) => ({
 				id,
@@ -158,6 +173,7 @@ export function createFakeDependencies(
 		frontendUrl: "http://localhost/",
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
 		listActiveUsers: new ListActiveUsersQuery(users),
+		usersAdmin: new UsersAdminService(users, { record: async () => {} }),
 		refreshCookie: { secure: false },
 		...overrides,
 	};

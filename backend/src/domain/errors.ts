@@ -17,7 +17,11 @@ export type DomainErrorDetails = readonly unknown[];
 
 /** Categories of business errors, each mapped to one HTTP status. */
 export type DomainErrorKind =
-	"validation" | "unauthorized" | "forbidden" | "not_found" | "conflict";
+	| "validation"
+	| "unauthorized"
+	| "forbidden"
+	| "not_found"
+	| "conflict";
 
 /** Optional overrides of a business error. */
 export interface DomainErrorOptions {

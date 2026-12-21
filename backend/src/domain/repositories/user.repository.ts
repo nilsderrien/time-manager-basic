@@ -8,6 +8,7 @@
 import type {
 	SessionUser,
 	UserCredentials,
+	UserRecord,
 	UserSummary,
 } from "../entities/user.js";
 import type { TransactionOptions } from "../transaction.js";
@@ -46,4 +47,42 @@ export interface UserRepository {
 
 	/** Lists the active users, ordered by id, without sensitive columns. */
 	listActiveSummaries(): Promise<UserSummary[]>;
+
+	/**
+	 * Lists user accounts (active or not) ordered by id. `teamIds` restricts
+	 * the result to the members of those teams; null means no restriction.
+	 */
+	listRecords(teamIds: number[] | null): Promise<UserRecord[]>;
+
+	/** Finds an account by id, active or not. */
+	findRecordById(id: number): Promise<UserRecord | null>;
+
+	/** Ids of the teams led by a manager (`teams.id_manager`). */
+	findLedTeamIds(managerId: number): Promise<number[]>;
+
+	/** Creates an account without password, flagged to set one. */
+	createRecord(input: NewUserRecord): Promise<UserRecord>;
+
+	/** Updates the given fields; returns null when the account is missing. */
+	updateRecord(id: number, patch: UserRecordPatch): Promise<UserRecord | null>;
+
+	/** Deletes an account; returns false when it does not exist. */
+	deleteRecord(id: number): Promise<boolean>;
 }
+
+/** Fields of a new account. */
+export type NewUserRecord = Pick<
+	UserRecord,
+	| "first_name"
+	| "last_name"
+	| "email"
+	| "phone_number"
+	| "profile_picture"
+	| "role"
+	| "contract_start_date"
+	| "contract_end_date"
+	| "team_id"
+>;
+
+/** Updatable fields of an account. */
+export type UserRecordPatch = Partial<NewUserRecord & { is_active: boolean }>;

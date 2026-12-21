@@ -26,7 +26,8 @@ import type { SecretBox } from "../../domain/services/secret-box.js";
 
 /** What is being started: a login, or a linking for `user`. */
 export type StartMicrosoftSignInInput =
-	{ mode: "login" } | { mode: "link"; user: SessionUser };
+	| { mode: "login" }
+	| { mode: "link"; user: SessionUser };
 
 /** Where to send the browser, and the flow cookie to set. */
 export interface StartMicrosoftSignInResult {
