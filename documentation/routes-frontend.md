@@ -1,29 +1,45 @@
-## 13. Routes du frontend React
+## Routes du frontend React
 
-Ce fichier propose les différentes pages du site et leur url
+Ce document distingue les pages prévues des pages actuellement présentes dans le routeur frontend.
 
-| Type | Route frontend | Page |
+- ✅ **Réalisée** : la route est déclarée et sa fonctionnalité principale est utilisable.
+- 🟡 **Partielle** : la route est déclarée, mais la page est un placeholder ou il manque une partie importante de la fonctionnalité.
+- ⬜ **Non réalisée** : la route n’est pas déclarée dans le routeur frontend.
+
+Les routes sont définies dans `frontend/src/routes/router.tsx`. Une page frontend ne remplace jamais les contrôles d’authentification et d’autorisation du backend.
+
+| État | Type | Route frontend | Page / état actuel |
+|---|---|---|---|
+| ✅ | Authentification | `/login` | Connexion par email et mot de passe |
+| ⬜ | Authentification | `/forgot-password` | Demande de réinitialisation du mot de passe |
+| ⬜ | Authentification | `/reset-password` | Réinitialisation du mot de passe |
+| ⬜ | Authentification | `/auth/microsoft/callback` | Retour de connexion Microsoft |
+| 🟡 | Commun | `/` | Pointage (`ClockPage`), page protégée mais encore placeholder |
+| 🟡 | Commun | `/dashboard` | Tableau de bord KPI, réservé aux managers et encore placeholder |
+| ⬜ | Commun | `/profile` | Profil et informations personnelles |
+| ⬜ | Employé | `/my-time` | Historique et synthèse des heures |
+| ⬜ | Employé | `/time-clock` | Enregistrer une arrivée ou un départ ; le placeholder actuel est sur `/` |
+| ⬜ | Employé | `/my-schedule` | Consulter son planning |
+| ⬜ | Employé | `/my-leaves` | Consulter ses demandes de congés |
+| ⬜ | Employé | `/my-leaves/new` | Créer une demande de congé |
+| ⬜ | Employé | `/my-late-justifications` | Consulter et déposer ses justifications |
+| ⬜ | Manager | `/manager/team` | Vue de son équipe ; une page équipes existe sur `/teams`, mais reste placeholder |
+| ⬜ | Manager | `/manager/employees` | Liste de ses employés ; une page de liste existe sur `/users` |
+| ⬜ | Manager | `/manager/employees/:userId` | Détail et statistiques d’un employé |
+| ⬜ | Manager | `/manager/schedules` | Gestion des plannings |
+| ⬜ | Manager | `/manager/leave-requests` | Traitement des demandes de congés |
+| ⬜ | Manager | `/manager/late-justifications` | Traitement des justifications de retard |
+| ⬜ | Manager | `/manager/reports` | Rapports et KPI |
+| ⬜ | Administrateur | `/admin/users` | Administration des comptes ; une liste partielle existe sur `/users`, mais cette route n’est pas déclarée |
+| ⬜ | Administrateur | `/admin/departments` | Gestion des départements |
+| ⬜ | Administrateur | `/admin/teams` | Gestion globale des équipes ; une page placeholder existe sur `/teams`, mais cette route n’est pas déclarée |
+| ⬜ | Administrateur | `/admin/audit-logs` | Consultation des journaux d’audit |
+
+### Routes actuellement déclarées mais distinctes du périmètre prévu
+
+| État | Route frontend | Page / accès |
 |---|---|---|
-| Authentification | `/login` | Connexion |
-| Authentification | `/forgot-password` | Demande de réinitialisation du mot de passe |
-| Authentification | `/reset-password` | Réinitialisation du mot de passe |
-| Authentification | `/auth/microsoft/callback` | Retour de connexion Microsoft |
-| Commun | `/dashboard` | Tableau de bord selon le rôle |
-| Commun | `/profile` | Profil et informations personnelles |
-| Employé | `/my-time` | Historique et synthèse des heures |
-| Employé | `/time-clock` | Enregistrer une arrivée ou un départ |
-| Employé | `/my-schedule` | Consulter son planning |
-| Employé | `/my-leaves` | Consulter ses demandes de congés |
-| Employé | `/my-leaves/new` | Créer une demande de congé |
-| Employé | `/my-late-justifications` | Consulter et déposer ses justifications |
-| Manager | `/manager/team` | Vue de son équipe |
-| Manager | `/manager/employees` | Liste de ses employés |
-| Manager | `/manager/employees/:userId` | Détail et statistiques d’un employé |
-| Manager | `/manager/schedules` | Gestion des plannings |
-| Manager | `/manager/leave-requests` | Traitement des demandes de congés |
-| Manager | `/manager/late-justifications` | Traitement des justifications de retard |
-| Manager | `/manager/reports` | Rapports et KPI |
-| Administrateur | `/admin/users` | Administration des comptes |
-| Administrateur | `/admin/departments` | Gestion des départements |
-| Administrateur | `/admin/teams` | Gestion globale des équipes |
-| Administrateur | `/admin/audit-logs` | Consultation des journaux d’audit |
+| 🟡 | `/users` | Liste les utilisateurs pour les managers ; l’API permet aussi aux administrateurs, mais le routeur frontend ne leur donne pas accès à cette page |
+| 🟡 | `/teams` | Page équipes réservée aux managers, actuellement placeholder |
+
+La connexion appelle encore l’alias backend historique `/api/login`. La page utilisateurs appelle `GET /api/users` et valide la réponse avec le contrat partagé ; les pages pointage, équipes et KPI n’ont pas encore de fonctionnalité métier.
