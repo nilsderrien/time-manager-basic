@@ -21,6 +21,7 @@ import { RequestPasswordResetCommand } from "../../src/usecases/commands/request
 import { ResetPasswordCommand } from "../../src/usecases/commands/reset-password.command.js";
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "../../src/usecases/queries/list-active-users.query.js";
+import { ListAuditLogsQuery } from "../../src/usecases/queries/list-audit-logs.query.js";
 import { memoryResetTokenRepository } from "./memory-reset-tokens.js";
 import {
 	createMemorySessions,
@@ -158,6 +159,10 @@ export function createFakeDependencies(
 		frontendUrl: "http://localhost/",
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
 		listActiveUsers: new ListActiveUsersQuery(users),
+		listAuditLogs: new ListAuditLogsQuery({
+			create: async () => {},
+			list: async () => ({ rows: [], total: 0 }),
+		}),
 		refreshCookie: { secure: false },
 		...overrides,
 	};

@@ -213,10 +213,9 @@ Cette famille de routes exploite `audit_logs`. Elle est utile pour tracer les ac
 
 | État | Méthode | Route | Fonction |
 |---|---|---|---|
-| ⬜ | `GET` | `/audit-logs` | Renvoie les logs du dernier mois |
-| ⬜ | `POST` | `/audit-logs/` | Consulter des événements filtrés (date, type) |
+| ✅ | `GET` | `/audit-logs` | Consulter le journal d’audit (admin uniquement), avec filtres et pagination |
 
-Filtres recommandés : `userId`, `gravity`, `from` et `to`.
+Filtres : `actorId`, `action`, `resourceType`, `resourceId`, `gravity`, `from` et `to`.
 
 ## 12. Santé du backend
 

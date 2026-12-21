@@ -21,6 +21,7 @@ function memoryRepository() {
 		create: async (log, options) => {
 			rows.push(options === undefined ? { log } : { log, options });
 		},
+		list: async () => ({ rows: [], total: 0 }),
 	};
 	return { rows, repository };
 }

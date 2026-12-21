@@ -5,6 +5,7 @@
 import { Router } from "express";
 import type { Logger } from "pino";
 import type { AppDependencies } from "../composition-root.js";
+import { createAuditLogsController } from "../controllers/audit-logs.controller.js";
 import { createAuthController } from "../controllers/auth.controller.js";
 import {
 	createHealthController,
@@ -13,6 +14,7 @@ import {
 import { createMicrosoftAuthController } from "../controllers/microsoft-auth.controller.js";
 import { createUsersController } from "../controllers/users.controller.js";
 import { createRequireAuth } from "../middlewares/authenticate.js";
+import { createAuditLogsRouter } from "./audit-logs.routes.js";
 import { createAuthRouter } from "./auth.routes.js";
 import { createHealthRouter } from "./health.routes.js";
 import { createMicrosoftAuthRouter } from "./microsoft-auth.routes.js";
@@ -64,6 +66,12 @@ export function createApiRouter({
 	router.use(
 		createUsersRouter(
 			createUsersController(dependencies.listActiveUsers),
+			requireAuth,
+		),
+	);
+	router.use(
+		createAuditLogsRouter(
+			createAuditLogsController(dependencies.listAuditLogs),
 			requireAuth,
 		),
 	);

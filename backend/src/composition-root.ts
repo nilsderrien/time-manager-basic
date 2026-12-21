@@ -41,6 +41,7 @@ import { StartMicrosoftSignInCommand } from "./usecases/commands/start-microsoft
 import { UnlinkMicrosoftAccountCommand } from "./usecases/commands/unlink-microsoft-account.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
 import { ListActiveUsersQuery } from "./usecases/queries/list-active-users.query.js";
+import { ListAuditLogsQuery } from "./usecases/queries/list-audit-logs.query.js";
 import { AuditService } from "./usecases/services/audit.service.js";
 import { SessionIssuer } from "./usecases/services/session-issuer.service.js";
 
@@ -69,6 +70,7 @@ export interface AppDependencies {
 	/** Resolves the user of an access token (used by requireAuth). */
 	authenticate: AuthenticateAccessTokenQuery;
 	listActiveUsers: ListActiveUsersQuery;
+	listAuditLogs: ListAuditLogsQuery;
 	/**
 	 * Settings of the refresh token cookie. Not a use case, but it depends on
 	 * the environment like the adapters, so it is wired here too.
@@ -98,11 +100,12 @@ export function createDependencies(
 	// Session lifetimes (JWT_ACCESS_TTL...), already validated at startup.
 	const session = loadSessionConfig();
 	const users = new SequelizeUserRepository();
+	const auditLogs = new SequelizeAuditLogRepository();
 	const tokens = createJwtTokenIssuer(
 		() => getJwtSecret(),
 		session.accessTokenTtlSeconds,
 	);
-	const audit = new AuditService(new SequelizeAuditLogRepository());
+	const audit = new AuditService(auditLogs);
 	const refreshTokens = new SequelizeRefreshTokenRepository();
 	const transactions = new SequelizeTransactionManager(sequelize);
 	const resetTokens = new SequelizePasswordResetTokenRepository();
@@ -215,6 +218,7 @@ export function createDependencies(
 		frontendUrl: microsoftSettings.frontendUrl,
 		authenticate: new AuthenticateAccessTokenQuery({ tokens, users }),
 		listActiveUsers: new ListActiveUsersQuery(users),
+		listAuditLogs: new ListAuditLogsQuery(auditLogs),
 		refreshCookie: { secure: session.refreshCookieSecure },
 	};
 }

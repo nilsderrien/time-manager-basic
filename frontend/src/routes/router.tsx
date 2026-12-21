@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router-dom';
+import AuditLogsPage from '../features/audit-logs/AuditLogsPage';
 import LoginPage from '../features/auth/LoginPage';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
 import KpiDashboardPage from '../features/kpi/KpiDashboardPage';
@@ -19,5 +20,9 @@ export const router = createBrowserRouter([
       { path: '/users', element: <UsersPage /> },
       { path: '/teams', element: <TeamsPage /> },
     ],
+  },
+  {
+    element: <ProtectedRoute roles={['admin']} />,
+    children: [{ path: '/admin/audit-logs', element: <AuditLogsPage /> }],
   },
 ]);
