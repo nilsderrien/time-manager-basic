@@ -59,6 +59,13 @@ export const UpdateUserSchema = z.strictObject({
   team_id: userFields.team_id.optional(),
 });
 
+// Self-service profile: nothing else (email, role, team...) is editable.
+export const UpdateMeSchema = z.strictObject({
+  first_name: userFields.first_name.optional(),
+  last_name: userFields.last_name.optional(),
+  phone_number: userFields.phone_number.optional(),
+});
+
 /** Query of `GET /api/users`: pagination and filters. */
 export const ListUsersQuerySchema = z.strictObject({
   ...paginationFields,
@@ -83,3 +90,4 @@ export type CreateUserInput = z.infer<typeof CreateUserSchema>;
 export type ListUsersQuery = z.infer<typeof ListUsersQuerySchema>;
 export type UserPage = z.infer<typeof UserPageSchema>;
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
+export type UpdateMeInput = z.infer<typeof UpdateMeSchema>;

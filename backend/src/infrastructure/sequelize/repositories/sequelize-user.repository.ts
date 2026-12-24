@@ -192,6 +192,46 @@ export class SequelizeUserRepository implements UserRepository {
 		return toUserRecord(user);
 	}
 
+	async lockActiveAdminIds({
+		transaction,
+	}: TransactionOptions = {}): Promise<number[]> {
+		const sequelizeTransaction = toSequelizeTransaction(transaction);
+		const admins = await User.findAll({
+			attributes: ["id"],
+			where: { role: "admin", is_active: true },
+			order: [["id", "ASC"]],
+			...(sequelizeTransaction
+				? { transaction: sequelizeTransaction, lock: true }
+				: {}),
+		});
+		return admins.map((admin) => admin.id);
+	}
+
+	async anonymizeRecord(
+		id: number,
+		{ transaction }: TransactionOptions = {},
+	): Promise<void> {
+		const sequelizeTransaction = toSequelizeTransaction(transaction);
+		await User.update(
+			{
+				first_name: "Utilisateur",
+				last_name: "supprimé",
+				email: `deleted-${id}@invalid`,
+				phone_number: null,
+				profile_picture: null,
+				password: null,
+				must_change_password: false,
+				is_active: false,
+			},
+			{
+				where: { id },
+				// The placeholder email (deleted-<id>@invalid) is not a valid address.
+				validate: false,
+				...(sequelizeTransaction ? { transaction: sequelizeTransaction } : {}),
+			},
+		);
+	}
+
 	async updateRecord(
 		id: number,
 		patch: UserRecordPatch,

@@ -6,6 +6,7 @@ import { idParamsSchema } from "@time-manager/contracts/common";
 import {
 	type CreateUserInput,
 	ListUsersQuerySchema,
+	type UpdateMeInput,
 	type UpdateUserInput,
 } from "@time-manager/contracts/users";
 import type { Request, RequestHandler } from "express";
@@ -18,6 +19,8 @@ import {
 import type { ActivateUserCommand } from "../usecases/commands/activate-user.command.js";
 import type { CreateUserCommand } from "../usecases/commands/create-user.command.js";
 import type { DeactivateUserCommand } from "../usecases/commands/deactivate-user.command.js";
+import type { DeleteOwnAccountCommand } from "../usecases/commands/delete-own-account.command.js";
+import type { UpdateOwnProfileCommand } from "../usecases/commands/update-own-profile.command.js";
 import type { UpdateUserCommand } from "../usecases/commands/update-user.command.js";
 import type { GetUserQuery } from "../usecases/queries/get-user.query.js";
 import type { ListUsersQuery } from "../usecases/queries/list-users.query.js";
@@ -33,6 +36,8 @@ export interface UsersUseCases {
 	updateUser: UpdateUserCommand;
 	deactivateUser: DeactivateUserCommand;
 	activateUser: ActivateUserCommand;
+	updateOwnProfile: UpdateOwnProfileCommand;
+	deleteOwnAccount: DeleteOwnAccountCommand;
 }
 
 export function createUsersController(useCases: UsersUseCases) {
@@ -47,6 +52,27 @@ export function createUsersController(useCases: UsersUseCases) {
 			validatedQuery(request, ListUsersQuerySchema),
 		);
 		response.json(mapPage(page, toUserDto));
+	};
+
+	/** GET /api/users/me. */
+	const getMe: RequestHandler = async (request, response) => {
+		const me = actor(request);
+		response.json(toUserDto(await useCases.getUser.execute(me, me.id)));
+	};
+
+	/** PATCH /api/users/me: name and phone number only. */
+	const updateMe: RequestHandler = async (request, response) => {
+		const user = await useCases.updateOwnProfile.execute(
+			actor(request),
+			request.body as UpdateMeInput,
+		);
+		response.json(toUserDto(user));
+	};
+
+	/** DELETE /api/users/me: anonymizes the account. */
+	const deleteMe: RequestHandler = async (request, response) => {
+		await useCases.deleteOwnAccount.execute(actor(request));
+		response.status(204).end();
 	};
 
 	/** GET /api/users/:userId. */
@@ -92,5 +118,15 @@ export function createUsersController(useCases: UsersUseCases) {
 		response.json(toUserDto(user));
 	};
 
-	return { list, get, create, update, remove, activate };
+	return {
+		list,
+		get,
+		getMe,
+		updateMe,
+		deleteMe,
+		create,
+		update,
+		remove,
+		activate,
+	};
 }

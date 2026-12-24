@@ -37,6 +37,7 @@ import { ChangePasswordCommand } from "./usecases/commands/change-password.comma
 import { CompleteMicrosoftSignInCommand } from "./usecases/commands/complete-microsoft-sign-in.command.js";
 import { CreateUserCommand } from "./usecases/commands/create-user.command.js";
 import { DeactivateUserCommand } from "./usecases/commands/deactivate-user.command.js";
+import { DeleteOwnAccountCommand } from "./usecases/commands/delete-own-account.command.js";
 import { LoginCommand } from "./usecases/commands/login.command.js";
 import { LogoutCommand } from "./usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "./usecases/commands/logout-all.command.js";
@@ -45,6 +46,7 @@ import { RequestPasswordResetCommand } from "./usecases/commands/request-passwor
 import { ResetPasswordCommand } from "./usecases/commands/reset-password.command.js";
 import { StartMicrosoftSignInCommand } from "./usecases/commands/start-microsoft-sign-in.command.js";
 import { UnlinkMicrosoftAccountCommand } from "./usecases/commands/unlink-microsoft-account.command.js";
+import { UpdateOwnProfileCommand } from "./usecases/commands/update-own-profile.command.js";
 import { UpdateUserCommand } from "./usecases/commands/update-user.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
 import { GetUserQuery } from "./usecases/queries/get-user.query.js";
@@ -244,6 +246,19 @@ export function createDependencies(
 			}),
 			updateUser: new UpdateUserCommand({ users, transactions, audit }),
 			activateUser: new ActivateUserCommand({ users, transactions, audit }),
+			updateOwnProfile: new UpdateOwnProfileCommand({
+				users,
+				transactions,
+				audit,
+			}),
+			deleteOwnAccount: new DeleteOwnAccountCommand({
+				users,
+				oauthAccounts,
+				refreshTokens,
+				transactions,
+				clock: systemClock,
+				audit,
+			}),
 			deactivateUser: new DeactivateUserCommand({
 				users,
 				refreshTokens,

@@ -38,6 +38,16 @@ export interface OAuthAccountRepository {
 	): Promise<OAuthAccountLink | null>;
 
 	/**
+	 * Deletes every link of `userId`, whatever the provider.
+	 *
+	 * @returns The number of links deleted.
+	 */
+	deleteAllForUser(
+		userId: number,
+		options?: TransactionOptions,
+	): Promise<number>;
+
+	/**
 	 * Deletes every link of `userId` for `provider`.
 	 *
 	 * @returns The number of links deleted.
