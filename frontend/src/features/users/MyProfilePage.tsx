@@ -1,9 +1,14 @@
-import { UpdateMeSchema, type User } from '@time-manager/contracts/users';
+import {
+  type AccountHandover,
+  UpdateMeSchema,
+  type User,
+} from '@time-manager/contracts/users';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { apiErrorMessage } from '../../lib/apiError';
 import { clearSession } from '../auth/session';
 import { ROLE_LABELS } from './permissions';
-import { deleteMe, getMe, updateMe } from './users.api';
+import { deleteMe, getHandover, getMe, updateMe } from './users.api';
 
 export default function MyProfilePage() {
   const navigate = useNavigate();
@@ -17,6 +22,8 @@ export default function MyProfilePage() {
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [handover, setHandover] = useState<AccountHandover | null>(null);
+  const [successors, setSuccessors] = useState<Record<number, string>>({});
 
   const load = useCallback((user: User) => {
     setMe(user);
@@ -32,6 +39,10 @@ export default function MyProfilePage() {
       .then(load)
       .catch(() => setError('Impossible de charger votre profil.'))
       .finally(() => setLoading(false));
+    getHandover()
+      .then(setHandover)
+      // The API still refuses a deletion without the required successors.
+      .catch(() => setHandover({ teams: [], candidates: [] }));
   }, [load]);
 
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
@@ -60,26 +71,35 @@ export default function MyProfilePage() {
     }
   };
 
+  const ledTeams = handover?.teams ?? [];
+  const candidates = handover?.candidates ?? [];
+  const missingSuccessor =
+    candidates.length > 0 && ledTeams.some((team) => !successors[team.id]);
+
   const onDelete = async () => {
+    const warning = ledTeams.length
+      ? ' Les administrateurs seront prévenus que vos équipes ont besoin d’un manager.'
+      : '';
     if (
       !window.confirm(
-        'Supprimer définitivement votre compte ? Vos données personnelles seront anonymisées (vos pointages sont conservés).',
+        `Supprimer définitivement votre compte ? Vos données personnelles seront anonymisées (vos pointages sont conservés).${warning}`,
       )
     )
       return;
     setError(null);
     try {
-      await deleteMe();
+      await deleteMe({
+        successors: ledTeams
+          .filter((team) => successors[team.id])
+          .map((team) => ({
+            team_id: team.id,
+            manager_id: Number(successors[team.id]),
+          })),
+      });
       clearSession();
       navigate('/login');
     } catch (err) {
-      const status = (err as { response?: { status?: number } }).response
-        ?.status;
-      setError(
-        status === 409
-          ? 'Vous êtes le dernier administrateur actif : désignez-en un autre avant de supprimer votre compte.'
-          : 'Suppression impossible.',
-      );
+      setError(apiErrorMessage(err, 'Suppression impossible.'));
     }
   };
 
@@ -109,7 +129,13 @@ export default function MyProfilePage() {
         <dt>Fin de contrat</dt>
         <dd>{me.contract_end_date ?? '—'}</dd>
         <dt>Équipe</dt>
-        <dd>{me.team_id ?? '—'}</dd>
+        <dd>
+          {me.team_id ? (
+            <Link to={`/teams/${me.team_id}`}>Voir mon équipe</Link>
+          ) : (
+            '—'
+          )}
+        </dd>
       </dl>
       <form onSubmit={onSubmit}>
         <label>
@@ -148,7 +174,43 @@ export default function MyProfilePage() {
       </form>
       <section>
         <h2>Supprimer mon compte</h2>
-        <button type="button" onClick={onDelete}>
+        {ledTeams.length > 0 && candidates.length > 0 ? (
+          <fieldset>
+            <legend>
+              Proposez un remplaçant pour vos équipes (validé ensuite par un
+              administrateur)
+            </legend>
+            {ledTeams.map((team) => (
+              <label key={team.id}>
+                {team.name}
+                <select
+                  value={successors[team.id] ?? ''}
+                  onChange={(e) =>
+                    setSuccessors((s) => ({ ...s, [team.id]: e.target.value }))
+                  }
+                >
+                  <option value="">Choisir…</option>
+                  {candidates.map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.first_name} {user.last_name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+        {ledTeams.length > 0 && candidates.length === 0 ? (
+          <p>
+            Aucun autre manager n'est disponible : les administrateurs seront
+            prévenus pour désigner votre remplaçant.
+          </p>
+        ) : null}
+        <button
+          type="button"
+          disabled={!handover || missingSuccessor}
+          onClick={onDelete}
+        >
           Supprimer mon compte
         </button>
       </section>

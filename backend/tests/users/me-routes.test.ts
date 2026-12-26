@@ -5,10 +5,15 @@
  */
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { UserSchema } from "@time-manager/contracts/users";
+import {
+	AccountHandoverSchema,
+	UserPageSchema,
+	UserSchema,
+} from "@time-manager/contracts/users";
 import { createApp } from "../../src/app.js";
 import { createDependencies } from "../../src/composition-root.js";
 import { logger } from "../../src/config/logger.js";
+import { InMemoryManagerReplacementNotifier } from "../../src/infrastructure/notifications/in-memory-manager-replacement-notifier.js";
 import {
 	AuditLog,
 	OAuthAccount,
@@ -29,16 +34,22 @@ describe("self-service routes on the database", databaseSuite, () => {
 	useTestDatabase();
 	let server: TestServer;
 	let cast: Awaited<ReturnType<typeof loginAllRoles>>;
+	const notifier = new InMemoryManagerReplacementNotifier();
 
 	before(async () => {
 		server = await startTestServer(
-			createApp(async () => {}, logger, createDependencies()),
+			createApp(
+				async () => {},
+				logger,
+				createDependencies({ managerReplacementNotifier: notifier }),
+			),
 		);
 	});
 
 	after(() => server.close());
 
 	beforeEach(async () => {
+		notifier.messages.length = 0;
 		cast = await loginAllRoles(server);
 	});
 
@@ -130,6 +141,12 @@ describe("self-service routes on the database", databaseSuite, () => {
 			assert.equal(row?.profile_picture, null);
 			assert.equal(row?.password, null);
 			assert.equal(row?.is_active, false);
+			assert.equal(row?.team_id, null);
+			assert.equal(notifier.messages.length, 0);
+			const removal = await AuditLog.findOne({
+				where: { action: "team.member.removed" },
+			});
+			assert.equal(removal?.target_id, cast.team.id);
 			assert.equal(
 				await OAuthAccount.count({ where: { user_id: user.id } }),
 				0,
@@ -146,6 +163,14 @@ describe("self-service routes on the database", databaseSuite, () => {
 			});
 			assert.equal(audit?.target_id, user.id);
 			assert.ok(!JSON.stringify(audit?.changes ?? {}).includes(user.email));
+		});
+
+		it("keeps the users list readable by the clients", async () => {
+			await cast.employee.delete("/api/users/me");
+
+			const response = await cast.admin.get("/api/users");
+			assert.equal(response.status, 200);
+			assert.equal(UserPageSchema.safeParse(response.body).success, true);
 		});
 
 		it("makes every later access and login impossible", async () => {
@@ -195,6 +220,135 @@ describe("self-service routes on the database", databaseSuite, () => {
 				(await server.request("DELETE", "/api/users/me")).status,
 				401,
 			);
+		});
+	});
+
+	describe("manager handover", () => {
+		const successors = (managerId: number) => ({
+			body: {
+				successors: [{ team_id: cast.team.id, manager_id: managerId }],
+			},
+		});
+		const leave = (options?: { body: unknown }) =>
+			cast.manager.request("DELETE", "/api/users/me", options);
+
+		it("lists the led teams and the other active managers", async () => {
+			const other = await createTestUser({ role: "manager" });
+			await createTestUser({ role: "manager", isActive: false });
+
+			const response = await cast.manager.get("/api/users/me/handover");
+			assert.equal(response.status, 200);
+			assert.equal(
+				AccountHandoverSchema.safeParse(response.body).success,
+				true,
+			);
+			assert.deepEqual(
+				response.body.teams.map((team: { id: number }) => team.id),
+				[cast.team.id],
+			);
+			assert.deepEqual(
+				response.body.candidates.map((user: { id: number }) => user.id),
+				[other.id],
+			);
+			assert.deepEqual(
+				(await cast.employee.get("/api/users/me/handover")).body,
+				{ teams: [], candidates: [] },
+			);
+		});
+
+		it("requires a successor when another manager exists", async () => {
+			await createTestUser({ role: "manager" });
+			const response = await leave();
+			assert.equal(response.status, 409);
+			assert.equal(response.body.error.code, "SUCCESSOR_REQUIRED");
+			const row = await User.findByPk(cast.manager.user.id);
+			assert.equal(row?.is_active, true);
+			assert.equal(notifier.messages.length, 0);
+		});
+
+		it("refuses a successor who is not another active manager", async () => {
+			const other = await createTestUser({ role: "manager" });
+			const wrongTeam = {
+				body: { successors: [{ team_id: 999, manager_id: other.id }] },
+			};
+			for (const options of [
+				successors(cast.employee.user.id),
+				successors(cast.manager.user.id),
+				wrongTeam,
+			]) {
+				const response = await leave(options);
+				assert.equal(response.status, 400);
+				assert.equal(response.body.error.code, "INVALID_SUCCESSOR");
+			}
+		});
+
+		it("waits for an admin to validate the proposed successor", async () => {
+			const other = await loginAs(server, "manager");
+			assert.equal((await leave(successors(other.user.id))).status, 204);
+
+			const row = await User.findByPk(cast.manager.user.id);
+			assert.equal(row?.team_id, null);
+			assert.deepEqual(
+				notifier.messages.map((message) => [message.adminId, message.teams]),
+				[
+					[
+						cast.admin.user.id,
+						[
+							{
+								teamId: cast.team.id,
+								teamName: cast.team.name,
+								proposedManagerId: other.user.id,
+							},
+						],
+					],
+				],
+			);
+			const audit = await AuditLog.findOne({
+				where: { action: "team.manager.replacement_requested" },
+			});
+			assert.equal(audit?.target_id, cast.team.id);
+
+			const vacant = await cast.admin.get("/api/teams?needsManager=true");
+			assert.equal(vacant.body.total, 1);
+			assert.equal(vacant.body.data[0].proposed_manager_id, other.user.id);
+			assert.equal(vacant.body.data[0].needs_manager, true);
+			// A proposal gives no right before the validation.
+			const teamUrl = `/api/teams/${cast.team.id}`;
+			assert.equal((await other.patch(teamUrl, { name: "No" })).status, 404);
+
+			const validated = await cast.admin.patch(`${teamUrl}/manager`, {
+				id_manager: other.user.id,
+			});
+			assert.equal(validated.body.needs_manager, false);
+			assert.equal(validated.body.proposed_manager_id, null);
+			assert.equal((await other.patch(teamUrl, { name: "Yes" })).status, 200);
+		});
+
+		it("warns the admins even without any possible successor", async () => {
+			assert.equal((await leave()).status, 204);
+			assert.equal(notifier.messages[0]?.teams[0]?.proposedManagerId, null);
+			const team = await cast.admin.get(`/api/teams/${cast.team.id}`);
+			assert.equal(team.body.needs_manager, true);
+			assert.equal(team.body.proposed_manager_id, null);
+		});
+
+		it("drops a proposal when the proposed successor leaves too", async () => {
+			const other = await loginAs(server, "manager");
+			await leave(successors(other.user.id));
+			assert.equal((await other.delete("/api/users/me")).status, 204);
+
+			const team = await cast.admin.get(`/api/teams/${cast.team.id}`);
+			assert.equal(team.body.proposed_manager_id, null);
+		});
+
+		it("keeps an anonymized account out of every team", async () => {
+			await cast.employee.delete("/api/users/me");
+			const response = await cast.admin.patch(
+				`/api/users/${cast.employee.user.id}`,
+				{ team_id: cast.team.id },
+			);
+			assert.equal(response.status, 409);
+			assert.equal(response.body.error.code, "ACCOUNT_ANONYMIZED");
 		});
 	});
 });

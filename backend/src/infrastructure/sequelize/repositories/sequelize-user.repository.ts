@@ -6,10 +6,11 @@
  * it is really needed (the password hash for the login).
  */
 import { col, fn, Op, type WhereOptions, where } from "sequelize";
-import type {
-	SessionUser,
-	UserCredentials,
-	UserRecord,
+import {
+	anonymizedEmail,
+	type SessionUser,
+	type UserCredentials,
+	type UserRecord,
 } from "../../../domain/entities/user.js";
 import {
 	type PageRequest,
@@ -130,6 +131,7 @@ export class SequelizeUserRepository implements UserRepository {
 		}
 		if (filter.teamId !== undefined)
 			conditions.push({ team_id: filter.teamId });
+		if (filter.withoutTeam) conditions.push({ team_id: null });
 		if (filter.role !== undefined) conditions.push({ role: filter.role });
 		if (filter.isActive !== undefined) {
 			conditions.push({ is_active: filter.isActive });
@@ -216,12 +218,13 @@ export class SequelizeUserRepository implements UserRepository {
 			{
 				first_name: "Utilisateur",
 				last_name: "supprimé",
-				email: `deleted-${id}@invalid`,
+				email: anonymizedEmail(id),
 				phone_number: null,
 				profile_picture: null,
 				password: null,
 				must_change_password: false,
 				is_active: false,
+				team_id: null,
 			},
 			{
 				where: { id },

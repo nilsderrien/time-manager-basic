@@ -7,8 +7,12 @@
 import type { UpdateUserInput } from "@time-manager/contracts/users";
 import { AUDIT_ACTIONS, type AuditTrail } from "../../domain/audit.js";
 import type { Actor } from "../../domain/authorization.js";
-import type { UserRecord } from "../../domain/entities/user.js";
-import { ForbiddenError, NotFoundError } from "../../domain/errors.js";
+import { isAnonymized, type UserRecord } from "../../domain/entities/user.js";
+import {
+	ConflictError,
+	ForbiddenError,
+	NotFoundError,
+} from "../../domain/errors.js";
 import type {
 	UserRecordPatch,
 	UserRepository,
@@ -47,6 +51,12 @@ export class UpdateUserCommand {
 		) {
 			throw new ForbiddenError("Équipe hors de votre périmètre");
 		}
+		if (input.team_id != null && isAnonymized(current)) {
+			throw new ConflictError(
+				"Un compte anonymisé ne peut pas rejoindre une équipe",
+				{ code: "ACCOUNT_ANONYMIZED" },
+			);
+		}
 
 		const patch = Object.fromEntries(
 			Object.entries(input).filter(([, value]) => value !== undefined),
@@ -70,6 +80,9 @@ export class UpdateUserCommand {
 						fields: Object.keys(patch),
 						...(roleChanged && {
 							role: { from: current.role, to: updated.role },
+						}),
+						...(updated.team_id !== current.team_id && {
+							team_id: { from: current.team_id, to: updated.team_id },
 						}),
 					},
 				},

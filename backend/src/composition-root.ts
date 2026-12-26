@@ -13,11 +13,14 @@ import { logger } from "./config/logger.js";
 import { loadMicrosoftSettings } from "./config/microsoft.js";
 import type { MicrosoftAuthUseCases } from "./controllers/microsoft-auth.controller.js";
 import type { RefreshCookieConfig } from "./controllers/refresh-cookie.js";
+import type { TeamsUseCases } from "./controllers/teams.controller.js";
 import type { UsersUseCases } from "./controllers/users.controller.js";
 import { systemClock } from "./domain/services/clock.js";
+import type { ManagerReplacementNotifier } from "./domain/services/manager-replacement-notifier.js";
 import type { MicrosoftIdentityProvider } from "./domain/services/microsoft-identity-provider.js";
 import type { PasswordResetNotifier } from "./domain/services/password-reset-notifier.js";
 import type { TemporaryPasswordNotifier } from "./domain/services/temporary-password-notifier.js";
+import { LoggingManagerReplacementNotifier } from "./infrastructure/notifications/logging-manager-replacement-notifier.js";
 import { LoggingPasswordResetNotifier } from "./infrastructure/notifications/logging-password-reset-notifier.js";
 import { LoggingTemporaryPasswordNotifier } from "./infrastructure/notifications/logging-temporary-password-notifier.js";
 import { OpenIdMicrosoftIdentityProvider } from "./infrastructure/oauth/openid-microsoft-identity-provider.js";
@@ -29,27 +32,39 @@ import { SequelizeAuditLogRepository } from "./infrastructure/sequelize/reposito
 import { SequelizeOAuthAccountRepository } from "./infrastructure/sequelize/repositories/sequelize-oauth-account.repository.js";
 import { SequelizePasswordResetTokenRepository } from "./infrastructure/sequelize/repositories/sequelize-password-reset-token.repository.js";
 import { SequelizeRefreshTokenRepository } from "./infrastructure/sequelize/repositories/sequelize-refresh-token.repository.js";
+import { SequelizeTeamRepository } from "./infrastructure/sequelize/repositories/sequelize-team.repository.js";
 import { SequelizeUserRepository } from "./infrastructure/sequelize/repositories/sequelize-user.repository.js";
 import { sequelize } from "./infrastructure/sequelize/sequelize.js";
 import { SequelizeTransactionManager } from "./infrastructure/sequelize/transaction-manager.js";
 import { ActivateUserCommand } from "./usecases/commands/activate-user.command.js";
+import { AddTeamMemberCommand } from "./usecases/commands/add-team-member.command.js";
 import { ChangePasswordCommand } from "./usecases/commands/change-password.command.js";
+import { ChangeTeamManagerCommand } from "./usecases/commands/change-team-manager.command.js";
 import { CompleteMicrosoftSignInCommand } from "./usecases/commands/complete-microsoft-sign-in.command.js";
+import { CreateTeamCommand } from "./usecases/commands/create-team.command.js";
 import { CreateUserCommand } from "./usecases/commands/create-user.command.js";
 import { DeactivateUserCommand } from "./usecases/commands/deactivate-user.command.js";
 import { DeleteOwnAccountCommand } from "./usecases/commands/delete-own-account.command.js";
+import { DeleteTeamCommand } from "./usecases/commands/delete-team.command.js";
 import { LoginCommand } from "./usecases/commands/login.command.js";
 import { LogoutCommand } from "./usecases/commands/logout.command.js";
 import { LogoutAllCommand } from "./usecases/commands/logout-all.command.js";
 import { RefreshSessionCommand } from "./usecases/commands/refresh-session.command.js";
+import { RemoveTeamMemberCommand } from "./usecases/commands/remove-team-member.command.js";
 import { RequestPasswordResetCommand } from "./usecases/commands/request-password-reset.command.js";
 import { ResetPasswordCommand } from "./usecases/commands/reset-password.command.js";
 import { StartMicrosoftSignInCommand } from "./usecases/commands/start-microsoft-sign-in.command.js";
 import { UnlinkMicrosoftAccountCommand } from "./usecases/commands/unlink-microsoft-account.command.js";
 import { UpdateOwnProfileCommand } from "./usecases/commands/update-own-profile.command.js";
+import { UpdateTeamCommand } from "./usecases/commands/update-team.command.js";
 import { UpdateUserCommand } from "./usecases/commands/update-user.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
+import { GetAccountHandoverQuery } from "./usecases/queries/get-account-handover.query.js";
+import { GetTeamQuery } from "./usecases/queries/get-team.query.js";
 import { GetUserQuery } from "./usecases/queries/get-user.query.js";
+import { ListTeamCandidatesQuery } from "./usecases/queries/list-team-candidates.query.js";
+import { ListTeamMembersQuery } from "./usecases/queries/list-team-members.query.js";
+import { ListTeamsQuery } from "./usecases/queries/list-teams.query.js";
 import { ListUsersQuery } from "./usecases/queries/list-users.query.js";
 import { AuditService } from "./usecases/services/audit.service.js";
 import { SessionIssuer } from "./usecases/services/session-issuer.service.js";
@@ -80,6 +95,8 @@ export interface AppDependencies {
 	authenticate: AuthenticateAccessTokenQuery;
 	/** Users resource (GET/POST /api/users, GET/PATCH/DELETE /api/users/:id). */
 	users: UsersUseCases;
+	/** Teams resource and its members (/api/teams). */
+	teams: TeamsUseCases;
 	/**
 	 * Settings of the refresh token cookie. Not a use case, but it depends on
 	 * the environment like the adapters, so it is wired here too.
@@ -105,6 +122,11 @@ export interface CreateDependenciesOptions {
 	 * logging placeholder; the tests pass an in-memory one to read them.
 	 */
 	temporaryPasswordNotifier?: TemporaryPasswordNotifier;
+	/**
+	 * Warns the admins that teams lost their manager. Defaults to the logging
+	 * placeholder; the tests pass an in-memory one.
+	 */
+	managerReplacementNotifier?: ManagerReplacementNotifier;
 }
 
 /** Wires the production adapters into the use cases. */
@@ -114,6 +136,11 @@ export function createDependencies(
 	// Session lifetimes (JWT_ACCESS_TTL...), already validated at startup.
 	const session = loadSessionConfig();
 	const users = new SequelizeUserRepository();
+	const teams = new SequelizeTeamRepository();
+	const getAccountHandover = new GetAccountHandoverQuery({ teams, users });
+	const managerReplacementNotifier =
+		options.managerReplacementNotifier ??
+		new LoggingManagerReplacementNotifier(logger);
 	const tokens = createJwtTokenIssuer(
 		() => getJwtSecret(),
 		session.accessTokenTtlSeconds,
@@ -253,17 +280,47 @@ export function createDependencies(
 			}),
 			deleteOwnAccount: new DeleteOwnAccountCommand({
 				users,
+				teams,
+				handover: getAccountHandover,
 				oauthAccounts,
 				refreshTokens,
+				notifier: managerReplacementNotifier,
 				transactions,
 				clock: systemClock,
 				audit,
 			}),
+			getAccountHandover,
 			deactivateUser: new DeactivateUserCommand({
 				users,
 				refreshTokens,
 				transactions,
 				clock: systemClock,
+				audit,
+			}),
+		},
+		teams: {
+			listTeams: new ListTeamsQuery({ teams, users }),
+			getTeam: new GetTeamQuery({ teams, users }),
+			createTeam: new CreateTeamCommand({ teams, users, transactions, audit }),
+			updateTeam: new UpdateTeamCommand({ teams, transactions, audit }),
+			deleteTeam: new DeleteTeamCommand({ teams, transactions, audit }),
+			listTeamMembers: new ListTeamMembersQuery({ teams, users }),
+			listTeamCandidates: new ListTeamCandidatesQuery({ teams, users }),
+			addTeamMember: new AddTeamMemberCommand({
+				teams,
+				users,
+				transactions,
+				audit,
+			}),
+			removeTeamMember: new RemoveTeamMemberCommand({
+				teams,
+				transactions,
+				audit,
+			}),
+			changeTeamManager: new ChangeTeamManagerCommand({
+				teams,
+				users,
+				transactions,
 				audit,
 			}),
 		},

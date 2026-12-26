@@ -20,6 +20,10 @@ export interface TeamRecord {
 	department_id: number;
 	/** The manager leading the team. */
 	id_manager: number;
+	/** Successor proposed by a manager who left, waiting for an admin. */
+	proposed_manager_id: number | null;
+	/** True when `id_manager` is no longer an active manager. */
+	needs_manager: boolean;
 	created_at: Date;
 	updated_at: Date;
 }

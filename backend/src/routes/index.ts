@@ -11,11 +11,13 @@ import {
 	type DatabaseCheck,
 } from "../controllers/health.controller.js";
 import { createMicrosoftAuthController } from "../controllers/microsoft-auth.controller.js";
+import { createTeamsController } from "../controllers/teams.controller.js";
 import { createUsersController } from "../controllers/users.controller.js";
 import { createRequireAuth } from "../middlewares/authenticate.js";
 import { createAuthRouter } from "./auth.routes.js";
 import { createHealthRouter } from "./health.routes.js";
 import { createMicrosoftAuthRouter } from "./microsoft-auth.routes.js";
+import { createTeamsRouter } from "./teams.routes.js";
 import { createUsersRouter } from "./users.routes.js";
 
 /** Everything the API router needs, injected by `createApp`. */
@@ -63,6 +65,9 @@ export function createApiRouter({
 	);
 	router.use(
 		createUsersRouter(createUsersController(dependencies.users), requireAuth),
+	);
+	router.use(
+		createTeamsRouter(createTeamsController(dependencies.teams), requireAuth),
 	);
 
 	return router;

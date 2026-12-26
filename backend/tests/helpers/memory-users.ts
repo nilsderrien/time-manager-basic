@@ -62,6 +62,7 @@ export function memoryUserRepository(
 						(row.team_id !== null &&
 							filter.scopeTeamIds.includes(row.team_id))) &&
 					(filter.teamId === undefined || row.team_id === filter.teamId) &&
+					(!filter.withoutTeam || row.team_id === null) &&
 					(filter.role === undefined || row.role === filter.role) &&
 					(filter.isActive === undefined ||
 						row.is_active === filter.isActive) &&
@@ -102,6 +103,7 @@ export function memoryUserRepository(
 				phone_number: null,
 				profile_picture: null,
 				is_active: false,
+				team_id: null,
 			};
 			passwordHashes.delete(id);
 		},

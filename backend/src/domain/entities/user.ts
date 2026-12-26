@@ -47,6 +47,12 @@ export interface UserSummary {
 	role: UserRole;
 }
 
+/** Email left on an anonymized account, which also identifies it. */
+export const anonymizedEmail = (id: number) => `deleted-${id}@invalid`;
+
+export const isAnonymized = (user: Pick<UserRecord, "id" | "email">) =>
+	user.email === anonymizedEmail(user.id);
+
 /**
  * A user account as stored, without the password hash (the repositories
  * never load it outside authentication). Timestamps are Date objects; the

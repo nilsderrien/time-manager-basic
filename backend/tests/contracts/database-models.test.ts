@@ -68,6 +68,7 @@ describe("database model schemas", () => {
 				description: null,
 				department_id: 1,
 				id_manager: 2,
+				proposed_manager_id: null,
 				created_at: timestamp,
 				updated_at: timestamp,
 			}).success,

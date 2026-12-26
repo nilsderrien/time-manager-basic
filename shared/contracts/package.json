@@ -18,6 +18,10 @@
       "types": "./dist/users.schema.d.ts",
       "import": "./dist/users.schema.js"
     },
+    "./teams": {
+      "types": "./dist/teams.schema.d.ts",
+      "import": "./dist/teams.schema.js"
+    },
     "./common": {
       "types": "./dist/common.schema.d.ts",
       "import": "./dist/common.schema.js"

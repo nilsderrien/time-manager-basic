@@ -5,6 +5,7 @@
 import { idParamsSchema } from "@time-manager/contracts/common";
 import {
 	type CreateUserInput,
+	type DeleteMeInput,
 	ListUsersQuerySchema,
 	type UpdateMeInput,
 	type UpdateUserInput,
@@ -22,9 +23,10 @@ import type { DeactivateUserCommand } from "../usecases/commands/deactivate-user
 import type { DeleteOwnAccountCommand } from "../usecases/commands/delete-own-account.command.js";
 import type { UpdateOwnProfileCommand } from "../usecases/commands/update-own-profile.command.js";
 import type { UpdateUserCommand } from "../usecases/commands/update-user.command.js";
+import type { GetAccountHandoverQuery } from "../usecases/queries/get-account-handover.query.js";
 import type { GetUserQuery } from "../usecases/queries/get-user.query.js";
 import type { ListUsersQuery } from "../usecases/queries/list-users.query.js";
-import { toUserDto } from "./dto/user.dto.js";
+import { toUserDto, toUserSummaryDto } from "./dto/user.dto.js";
 
 export const userIdParamsSchema = idParamsSchema("userId");
 export { ListUsersQuerySchema };
@@ -38,6 +40,7 @@ export interface UsersUseCases {
 	activateUser: ActivateUserCommand;
 	updateOwnProfile: UpdateOwnProfileCommand;
 	deleteOwnAccount: DeleteOwnAccountCommand;
+	getAccountHandover: GetAccountHandoverQuery;
 }
 
 export function createUsersController(useCases: UsersUseCases) {
@@ -71,8 +74,22 @@ export function createUsersController(useCases: UsersUseCases) {
 
 	/** DELETE /api/users/me: anonymizes the account. */
 	const deleteMe: RequestHandler = async (request, response) => {
-		await useCases.deleteOwnAccount.execute(actor(request));
+		await useCases.deleteOwnAccount.execute(
+			actor(request),
+			request.body as DeleteMeInput,
+		);
 		response.status(204).end();
+	};
+
+	/** GET /api/users/me/handover. */
+	const getHandover: RequestHandler = async (request, response) => {
+		const { teams, candidates } = await useCases.getAccountHandover.execute(
+			actor(request),
+		);
+		response.json({
+			teams: teams.map(({ id, name }) => ({ id, name })),
+			candidates: candidates.map(toUserSummaryDto),
+		});
 	};
 
 	/** GET /api/users/:userId. */
@@ -124,6 +141,7 @@ export function createUsersController(useCases: UsersUseCases) {
 		getMe,
 		updateMe,
 		deleteMe,
+		getHandover,
 		create,
 		update,
 		remove,

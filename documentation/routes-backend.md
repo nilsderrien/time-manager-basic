@@ -64,12 +64,15 @@ Ces routes couvrent la consultation, la création, la modification et la suppres
 | `GET` | `/users/me` | Récupérer son propre profil |
 | `PATCH` | `/users/me` | Modifier son propre profil (`first_name`, `last_name`, `phone_number` uniquement ; tout autre champ → 400) |
 | `DELETE` | `/users/me` | Supprimer son compte (anonymisation RGPD, 409 `LAST_ADMIN` pour le dernier admin actif) |
+| `GET` | `/users/me/handover` | Équipes dirigées et managers pouvant les reprendre |
 | `GET` | `/users/:userId` | Consulter un utilisateur précis |
 | `PATCH` | `/users/:userId` | Modifier un utilisateur |
 | `PATCH` | `/users/:userId/status` | Réactiver un compte désactivé (`{ "is_active": true }`) |
 | `DELETE` | `/users/:userId` | Désactiver un utilisateur (suppression douce, sessions révoquées) |
 
-**`DELETE /users/me` (RGPD) :** en une transaction, le compte est anonymisé (nom « Utilisateur supprimé », email `deleted-<id>@invalid`, téléphone, photo et mot de passe effacés), les liaisons Microsoft sont supprimées, tous les refresh tokens révoqués et `is_active` passe à `false`. Pointages, congés et justificatifs sont conservés (obligation légale) et l'action est auditée (`user.self_deleted`). Refus 409 `LAST_ADMIN` si le compte est le dernier administrateur actif.
+**`DELETE /users/me` (RGPD) :** en une transaction, le compte est anonymisé (nom « Utilisateur supprimé », email `deleted-<id>@invalid`, téléphone, photo et mot de passe effacés), quitte son équipe, les liaisons Microsoft sont supprimées, tous les refresh tokens révoqués et `is_active` passe à `false`. Pointages, congés et justificatifs sont conservés (obligation légale) et l'action est auditée (`user.self_deleted`). Refus 409 `LAST_ADMIN` si le compte est le dernier administrateur actif. Un compte anonymisé ne peut plus rejoindre d'équipe (409 `ACCOUNT_ANONYMIZED` sur `PATCH /users/:userId`).
+
+**Remplacement d’un manager :** celui qui dirige des équipes envoie `{ "successors": [{ "team_id": 1, "manager_id": 2 }] }`, un remplaçant par équipe, choisi parmi les autres managers actifs (`GET /users/me/handover`). C’est obligatoire s’il en existe un (409 `SUCCESSOR_REQUIRED`, 400 `INVALID_SUCCESSOR`). La proposition (`teams.proposed_manager_id`) ne donne aucun droit : l’équipe reste « à pourvoir » (`needs_manager`, `GET /teams?needsManager=true`) jusqu’à ce qu’un admin la valide ou choisisse quelqu’un d’autre avec `PATCH /teams/:teamId/manager`. Les admins sont prévenus dans tous les cas (audit `team.manager.replacement_requested`, alerte dans l’application ; l’envoi réel d’email reste à implémenter).
 
 **Paramètres utiles pour `GET /users` :** `search`, `role`, `teamId`, `departmentId`, `isActive`, `page` et `limit`.
 
@@ -94,19 +97,22 @@ La BDD contient une table `departments`. Ces routes permettent d’administrer l
 
 Le CRUD des équipes fait partie des fonctionnalités demandées.
 
-| État | Méthode | Route | Fonction |
-|---|---|---|---|
-| ⬜ | `GET` | `/teams` | Lister les équipes accessibles |
-| ⬜ | `POST` | `/teams` | Créer une équipe |
-| ⬜ | `GET` | `/teams/:teamId` | Consulter une équipe |
-| ⬜ | `PATCH` | `/teams/:teamId` | Modifier le nom, le département ou le manager |
-| ⬜ | `DELETE` | `/teams/:teamId` | Supprimer une équipe si elle ne contient plus de dépendances |
-| ⬜ | `GET` | `/teams/:teamId/members` | Lister les membres d’une équipe |
-| ⬜ | `POST` | `/teams/:teamId/members` | Ajouter un employé à une équipe |
-| ⬜ | `DELETE` | `/teams/:teamId/members/:userId` | Retirer un employé d’une équipe |
-| ⬜ | `PATCH` | `/teams/:teamId/manager` | Affecter ou remplacer le manager d’une équipe |
+| État | Méthode | Route | Fonction | Accès |
+|---|---|---|---|---|
+| ✅ | `GET` | `/teams` | Lister les équipes (paginé ; filtres `departmentId`, `managerId`, `needsManager`) | employé : sa propre équipe ; manager et admin : toutes |
+| ✅ | `POST` | `/teams` | Créer une équipe (`name`, `description`, `department_id`, `id_manager`) | admin |
+| ✅ | `GET` | `/teams/:teamId` | Consulter une équipe | membre, manager, admin (sinon 404) |
+| ✅ | `PATCH` | `/teams/:teamId` | Modifier le nom ou la description | manager de l’équipe, admin |
+| ✅ | `DELETE` | `/teams/:teamId` | Supprimer une équipe sans membre (sinon 409 `TEAM_NOT_EMPTY`) | admin |
+| ✅ | `GET` | `/teams/:teamId/members` | Lister les membres (paginé) | manager de l’équipe et admin : profils complets ; autres membres : résumé des collègues actifs |
+| ✅ | `GET` | `/teams/:teamId/candidates` | Rechercher les comptes actifs sans équipe (`search`, paginé ; résumés) | manager de l’équipe (employés uniquement), admin |
+| ✅ | `POST` | `/teams/:teamId/members` | Ajouter un membre (`{ "user_id": 1 }`, 409 `USER_ALREADY_IN_TEAM`) | manager de l’équipe (employés uniquement), admin |
+| ✅ | `DELETE` | `/teams/:teamId/members/:userId` | Retirer un membre | manager de l’équipe, admin |
+| ✅ | `PATCH` | `/teams/:teamId/manager` | Remplacer le manager (`{ "id_manager": 1 }`, compte actif de rôle manager) | admin |
 
-Les opérations sur les membres correspondent au champ `users.team_id` de la BDD. Avec ce modèle, un utilisateur ne peut être affecté qu’à une seule équipe à la fois.
+Les opérations sur les membres correspondent au champ `users.team_id` de la BDD. Avec ce modèle, un utilisateur ne peut être affecté qu’à une seule équipe à la fois. Le manager d’une équipe n’en est pas automatiquement membre.
+
+Un manager consulte toutes les équipes mais ne modifie que celles qu’il dirige (404 sinon). Les créations, modifications et suppressions d’équipes, ainsi que tout changement de membre ou de manager, sont tracés dans le journal d’audit (`team.*`).
 
 **Schéma :** la table `teams` contient un champ `description` depuis la migration `202612140006-fix-schema-gaps`.
 

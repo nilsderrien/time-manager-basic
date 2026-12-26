@@ -1,5 +1,8 @@
 import {
+  type AccountHandover,
+  AccountHandoverSchema,
   type CreateUserInput,
+  type DeleteMeInput,
   type ListUsersQuery,
   type UpdateMeInput,
   type UpdateUserInput,
@@ -60,7 +63,13 @@ export async function updateMe(input: UpdateMeInput): Promise<User> {
   return UserSchema.parse(data);
 }
 
+/** What a manager has to hand over before deleting his account. */
+export async function getHandover(): Promise<AccountHandover> {
+  const { data } = await api.get<unknown>('/users/me/handover');
+  return AccountHandoverSchema.parse(data);
+}
+
 /** GDPR deletion: the account is anonymized, time entries are kept. */
-export async function deleteMe(): Promise<void> {
-  await api.delete('/users/me');
+export async function deleteMe(input: DeleteMeInput): Promise<void> {
+  await api.delete('/users/me', { data: input });
 }

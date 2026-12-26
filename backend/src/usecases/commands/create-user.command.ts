@@ -80,6 +80,9 @@ export class CreateUserCommand {
 					actorUserId: actor.id,
 					targetType: "user",
 					targetId: user.id,
+					...(teamId !== null && {
+						changes: { team_id: { from: null, to: teamId } },
+					}),
 				},
 				{ transaction },
 			);
