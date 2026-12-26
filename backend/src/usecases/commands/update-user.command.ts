@@ -71,6 +71,9 @@ export class UpdateUserCommand {
 						...(roleChanged && {
 							role: { from: current.role, to: updated.role },
 						}),
+						...(updated.team_id !== current.team_id && {
+							team_id: { from: current.team_id, to: updated.team_id },
+						}),
 					},
 				},
 				{ transaction },

@@ -29,6 +29,7 @@ import { UpdateUserCommand } from "../../src/usecases/commands/update-user.comma
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { GetUserQuery } from "../../src/usecases/queries/get-user.query.js";
 import { ListUsersQuery } from "../../src/usecases/queries/list-users.query.js";
+import { fakeTeamsUseCases } from "./fake-teams.js";
 import { memoryOAuthAccountRepository } from "./memory-oauth-accounts.js";
 import { memoryResetTokenRepository } from "./memory-reset-tokens.js";
 import {
@@ -215,6 +216,7 @@ export function createFakeDependencies(
 				audit: { record: async () => {} },
 			}),
 		},
+		teams: fakeTeamsUseCases(users),
 		refreshCookie: { secure: false },
 		...overrides,
 	};

@@ -26,7 +26,7 @@ ignorées (skip) et seuls les tests sans base s'exécutent.
 | --- | --- | --- |
 | Unitaires | `tests/auth/*-command.test.ts`, `tests/auth/microsoft-sign-in-commands.test.ts`, `tests/auth/session-issuer.test.ts`, `tests/auth/password-reset-notifiers.test.ts`, `tests/auth/microsoft-identity.test.ts`, `tests/auth/microsoft-config.test.ts`, `tests/auth/secret-box.test.ts`, `tests/auth/openid-microsoft-provider.test.ts`, `tests/users/*-query.test.ts`, `tests/audit/` | Cas d'usage et services métier avec des fakes en mémoire (`tests/helpers/`) ; adaptateur openid-client contre un faux Microsoft (discovery, JWKS et jetons signés RS256 servis par un `fetch` injecté, sans réseau) |
 | HTTP sans base | `tests/auth/*-routes.test.ts` (dont `microsoft-routes.test.ts`), `tests/http/`, `tests/users/users-validation.test.ts` | Routes, middlewares (auth, rôles, validation Zod, CORS, erreurs, 404), Swagger |
-| Intégration | `tests/db/`, `tests/auth/login.test.ts`, `sessions.test.ts`, `password-change.test.ts`, `password-reset.test.ts`, `microsoft-sign-in.test.ts`, `tests/users/users-list.test.ts` | Routes et dépôts sur une vraie base migrée, réversibilité des migrations |
+| Intégration | `tests/db/`, `tests/auth/login.test.ts`, `sessions.test.ts`, `password-change.test.ts`, `password-reset.test.ts`, `microsoft-sign-in.test.ts`, `tests/users/users-list.test.ts`, `tests/teams/teams-routes.test.ts` | Routes et dépôts sur une vraie base migrée, réversibilité des migrations |
 | Contrats | `tests/contracts/` | Schémas Zod partagés avec le frontend |
 
 Chaque fichier de test s'exécute seul (`--test-concurrency=1`) : les suites de
@@ -63,6 +63,15 @@ requis...).
 | `DELETE /api/auth/microsoft/link` | 204 | - | oui | - | oui | oui | 404 `MICROSOFT_LINK_NOT_FOUND`, 409 `LAST_LOGIN_METHOD` (compte sans mot de passe), audit, 503 |
 | `GET /api/users` | oui | - | oui | oui | - | - | ouvert aux managers et admins ; 403 `PASSWORD_CHANGE_REQUIRED` |
 | `POST /api/users` | 501 | oui | oui | oui | - | - | voir justification ci-dessous |
+| `GET /api/teams` | oui | oui | oui | - | - | - | employé limité à son équipe, filtres, pagination |
+| `POST /api/teams` | 201 | oui | oui | oui | - | - | manager ou département invalide, audit |
+| `GET /api/teams/:teamId` | oui | oui | oui | - | oui | - | membre, tout manager, admin |
+| `PATCH /api/teams/:teamId` | oui | oui | oui | oui | oui | - | 404 pour le manager d'une autre équipe, audit |
+| `DELETE /api/teams/:teamId` | 204 | - | oui | oui | oui | oui | 409 `TEAM_NOT_EMPTY`, audit |
+| `GET /api/teams/:teamId/members` | oui | - | oui | - | oui | - | profils complets ou résumés selon l'appelant |
+| `POST /api/teams/:teamId/members` | 201 | oui | oui | oui | oui | oui | une seule équipe, ajouts concurrents, audit |
+| `DELETE /api/teams/:teamId/members/:userId` | 204 | - | oui | oui | oui | - | audit |
+| `PATCH /api/teams/:teamId/manager` | oui | oui | oui | oui | oui | - | transfert des droits, audit |
 | `GET /api/health` | oui | - | - | - | - | - | ne dépend pas de la base |
 | `GET /api/health/db` | oui | - | - | - | - | - | 503 si la base est injoignable |
 | `GET /api/docs` | oui | - | - | - | - | - | le Swagger documente toutes les routes servies |

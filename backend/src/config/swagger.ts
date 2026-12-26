@@ -60,6 +60,41 @@ const userSchema = {
 	},
 };
 
+/** A team (TeamSchema of the contracts). */
+const teamSchema = {
+	type: "object",
+	required: [
+		"id",
+		"name",
+		"description",
+		"department_id",
+		"id_manager",
+		"created_at",
+		"updated_at",
+	],
+	properties: {
+		id: { type: "integer" },
+		name: { type: "string" },
+		description: { type: "string", nullable: true },
+		department_id: { type: "integer" },
+		id_manager: { type: "integer" },
+		created_at: { type: "string", format: "date-time" },
+		updated_at: { type: "string", format: "date-time" },
+	},
+};
+
+/** Public summary of a user (UserSummarySchema of the contracts). */
+const userSummarySchema = {
+	type: "object",
+	required: ["id", "first_name", "last_name", "role"],
+	properties: {
+		id: { type: "integer" },
+		first_name: { type: "string" },
+		last_name: { type: "string" },
+		role: { type: "string", enum: ["admin", "manager", "employee"] },
+	},
+};
+
 const sessionUserSchema = {
 	type: "object",
 	required: [
@@ -231,6 +266,8 @@ const swaggerDefinition = {
 		schemas: {
 			Error: errorSchema,
 			User: userSchema,
+			UserSummary: userSummarySchema,
+			Team: teamSchema,
 			SessionUser: sessionUserSchema,
 			SessionResponse: sessionResponseSchema,
 			LoginResponse: loginResponseSchema,

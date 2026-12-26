@@ -55,6 +55,12 @@ export const AUDIT_ACTIONS = {
 	userSelfDeleted: "user.self_deleted",
 	temporaryPasswordNotificationFailed:
 		"user.temporary_password.notification_failed",
+	teamCreated: "team.created",
+	teamUpdated: "team.updated",
+	teamDeleted: "team.deleted",
+	teamMemberAdded: "team.member.added",
+	teamMemberRemoved: "team.member.removed",
+	teamManagerChanged: "team.manager.changed",
 } as const;
 
 /** Limits of the `audit_logs` columns. */

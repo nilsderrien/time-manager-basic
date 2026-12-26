@@ -94,19 +94,21 @@ La BDD contient une table `departments`. Ces routes permettent d’administrer l
 
 Le CRUD des équipes fait partie des fonctionnalités demandées.
 
-| État | Méthode | Route | Fonction |
-|---|---|---|---|
-| ⬜ | `GET` | `/teams` | Lister les équipes accessibles |
-| ⬜ | `POST` | `/teams` | Créer une équipe |
-| ⬜ | `GET` | `/teams/:teamId` | Consulter une équipe |
-| ⬜ | `PATCH` | `/teams/:teamId` | Modifier le nom, le département ou le manager |
-| ⬜ | `DELETE` | `/teams/:teamId` | Supprimer une équipe si elle ne contient plus de dépendances |
-| ⬜ | `GET` | `/teams/:teamId/members` | Lister les membres d’une équipe |
-| ⬜ | `POST` | `/teams/:teamId/members` | Ajouter un employé à une équipe |
-| ⬜ | `DELETE` | `/teams/:teamId/members/:userId` | Retirer un employé d’une équipe |
-| ⬜ | `PATCH` | `/teams/:teamId/manager` | Affecter ou remplacer le manager d’une équipe |
+| État | Méthode | Route | Fonction | Accès |
+|---|---|---|---|---|
+| ✅ | `GET` | `/teams` | Lister les équipes (paginé ; filtres `departmentId`, `managerId`) | employé : sa propre équipe ; manager et admin : toutes |
+| ✅ | `POST` | `/teams` | Créer une équipe (`name`, `description`, `department_id`, `id_manager`) | admin |
+| ✅ | `GET` | `/teams/:teamId` | Consulter une équipe | membre, manager, admin (sinon 404) |
+| ✅ | `PATCH` | `/teams/:teamId` | Modifier le nom ou la description | manager de l’équipe, admin |
+| ✅ | `DELETE` | `/teams/:teamId` | Supprimer une équipe sans membre (sinon 409 `TEAM_NOT_EMPTY`) | admin |
+| ✅ | `GET` | `/teams/:teamId/members` | Lister les membres (paginé) | manager de l’équipe et admin : profils complets ; autres membres : résumé des collègues actifs |
+| ✅ | `POST` | `/teams/:teamId/members` | Ajouter un membre (`{ "user_id": 1 }`, 409 `USER_ALREADY_IN_TEAM`) | manager de l’équipe (employés uniquement), admin |
+| ✅ | `DELETE` | `/teams/:teamId/members/:userId` | Retirer un membre | manager de l’équipe, admin |
+| ✅ | `PATCH` | `/teams/:teamId/manager` | Remplacer le manager (`{ "id_manager": 1 }`, compte actif de rôle manager) | admin |
 
-Les opérations sur les membres correspondent au champ `users.team_id` de la BDD. Avec ce modèle, un utilisateur ne peut être affecté qu’à une seule équipe à la fois.
+Les opérations sur les membres correspondent au champ `users.team_id` de la BDD. Avec ce modèle, un utilisateur ne peut être affecté qu’à une seule équipe à la fois. Le manager d’une équipe n’en est pas automatiquement membre.
+
+Un manager consulte toutes les équipes mais ne modifie que celles qu’il dirige (404 sinon). Les créations, modifications et suppressions d’équipes, ainsi que tout changement de membre ou de manager, sont tracés dans le journal d’audit (`team.*`).
 
 **Schéma :** la table `teams` contient un champ `description` depuis la migration `202612140006-fix-schema-gaps`.
 
