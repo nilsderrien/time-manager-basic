@@ -130,6 +130,7 @@ export class SequelizeUserRepository implements UserRepository {
 		}
 		if (filter.teamId !== undefined)
 			conditions.push({ team_id: filter.teamId });
+		if (filter.withoutTeam) conditions.push({ team_id: null });
 		if (filter.role !== undefined) conditions.push({ role: filter.role });
 		if (filter.isActive !== undefined) {
 			conditions.push({ is_active: filter.isActive });

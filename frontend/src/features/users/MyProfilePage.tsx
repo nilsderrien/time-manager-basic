@@ -109,7 +109,13 @@ export default function MyProfilePage() {
         <dt>Fin de contrat</dt>
         <dd>{me.contract_end_date ?? '—'}</dd>
         <dt>Équipe</dt>
-        <dd>{me.team_id ?? '—'}</dd>
+        <dd>
+          {me.team_id ? (
+            <Link to={`/teams/${me.team_id}`}>Voir mon équipe</Link>
+          ) : (
+            '—'
+          )}
+        </dd>
       </dl>
       <form onSubmit={onSubmit}>
         <label>

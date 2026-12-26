@@ -102,6 +102,7 @@ Le CRUD des équipes fait partie des fonctionnalités demandées.
 | ✅ | `PATCH` | `/teams/:teamId` | Modifier le nom ou la description | manager de l’équipe, admin |
 | ✅ | `DELETE` | `/teams/:teamId` | Supprimer une équipe sans membre (sinon 409 `TEAM_NOT_EMPTY`) | admin |
 | ✅ | `GET` | `/teams/:teamId/members` | Lister les membres (paginé) | manager de l’équipe et admin : profils complets ; autres membres : résumé des collègues actifs |
+| ✅ | `GET` | `/teams/:teamId/candidates` | Rechercher les comptes actifs sans équipe (`search`, paginé ; résumés) | manager de l’équipe (employés uniquement), admin |
 | ✅ | `POST` | `/teams/:teamId/members` | Ajouter un membre (`{ "user_id": 1 }`, 409 `USER_ALREADY_IN_TEAM`) | manager de l’équipe (employés uniquement), admin |
 | ✅ | `DELETE` | `/teams/:teamId/members/:userId` | Retirer un membre | manager de l’équipe, admin |
 | ✅ | `PATCH` | `/teams/:teamId/manager` | Remplacer le manager (`{ "id_manager": 1 }`, compte actif de rôle manager) | admin |

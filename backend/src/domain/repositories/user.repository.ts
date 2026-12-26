@@ -99,6 +99,8 @@ export interface UserListFilter {
 	teamId?: number;
 	departmentId?: number;
 	isActive?: boolean;
+	/** Restricts to the accounts that are in no team. */
+	withoutTeam?: boolean;
 }
 
 /** Fields of a new account. */

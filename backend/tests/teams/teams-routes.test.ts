@@ -76,6 +76,7 @@ describe("teams routes on the database", databaseSuite, () => {
 			["PATCH", teamUrl],
 			["DELETE", teamUrl],
 			["GET", `${teamUrl}/members`],
+			["GET", `${teamUrl}/candidates`],
 			["POST", `${teamUrl}/members`],
 			["DELETE", `${teamUrl}/members/1`],
 			["PATCH", `${teamUrl}/manager`],
@@ -305,6 +306,40 @@ describe("teams routes on the database", databaseSuite, () => {
 			for (const client of [otherManager, outsider]) {
 				assert.equal((await client.get(`${teamUrl}/members`)).status, 404);
 			}
+		});
+	});
+
+	describe("GET /api/teams/:teamId/candidates", () => {
+		const ids = (body: { data: { id: number }[] }) =>
+			body.data.map((user) => user.id);
+
+		it("lists the active accounts without a team, employees only for a manager", async () => {
+			await createTestUser({ isActive: false });
+			const forManager = await cast.manager.get(`${teamUrl}/candidates`);
+			assert.equal(forManager.status, 200);
+			assert.deepEqual(ids(forManager.body), [outsider.user.id]);
+			assert.equal("email" in forManager.body.data[0], false);
+
+			// The admin and the manager of the other team have no team either.
+			const forAdmin = await cast.admin.get(`${teamUrl}/candidates`);
+			assert.deepEqual(ids(forAdmin.body), [
+				cast.admin.user.id,
+				otherManager.user.id,
+				outsider.user.id,
+			]);
+		});
+
+		it("searches by name", async () => {
+			const found = await cast.admin.get(
+				`${teamUrl}/candidates?search=${outsider.user.first_name}`,
+			);
+			assert.deepEqual(ids(found.body), [outsider.user.id]);
+		});
+
+		it("is closed to employees and to the manager of another team", async () => {
+			const path = `${teamUrl}/candidates`;
+			assert.equal((await cast.employee.get(path)).status, 403);
+			assert.equal((await otherManager.get(path)).status, 404);
 		});
 	});
 

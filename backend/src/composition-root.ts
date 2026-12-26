@@ -59,6 +59,7 @@ import { UpdateUserCommand } from "./usecases/commands/update-user.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
 import { GetTeamQuery } from "./usecases/queries/get-team.query.js";
 import { GetUserQuery } from "./usecases/queries/get-user.query.js";
+import { ListTeamCandidatesQuery } from "./usecases/queries/list-team-candidates.query.js";
 import { ListTeamMembersQuery } from "./usecases/queries/list-team-members.query.js";
 import { ListTeamsQuery } from "./usecases/queries/list-teams.query.js";
 import { ListUsersQuery } from "./usecases/queries/list-users.query.js";
@@ -288,6 +289,7 @@ export function createDependencies(
 			updateTeam: new UpdateTeamCommand({ teams, transactions, audit }),
 			deleteTeam: new DeleteTeamCommand({ teams, transactions, audit }),
 			listTeamMembers: new ListTeamMembersQuery({ teams, users }),
+			listTeamCandidates: new ListTeamCandidatesQuery({ teams, users }),
 			addTeamMember: new AddTeamMemberCommand({
 				teams,
 				users,

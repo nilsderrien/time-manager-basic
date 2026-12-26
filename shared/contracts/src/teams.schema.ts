@@ -46,6 +46,15 @@ export const ListTeamsQuerySchema = z.strictObject({
 
 export const TeamPageSchema = paginatedResponseSchema(TeamSchema);
 
+/** Query of `GET /api/teams/:teamId/candidates`. */
+export const ListTeamCandidatesQuerySchema = z.strictObject({
+  ...paginationFields,
+  search: z.string().trim().min(1).max(100).optional(),
+});
+
+/** Accounts that can join a team: summaries only. */
+export const TeamCandidatePageSchema = paginatedResponseSchema(UserSummarySchema);
+
 /**
  * Members of a team: full profiles for its manager and the admins, summaries
  * for the other members.
@@ -61,3 +70,5 @@ export type AddTeamMemberInput = z.infer<typeof AddTeamMemberSchema>;
 export type ListTeamsQuery = z.infer<typeof ListTeamsQuerySchema>;
 export type TeamPage = z.infer<typeof TeamPageSchema>;
 export type TeamMemberPage = z.infer<typeof TeamMemberPageSchema>;
+export type ListTeamCandidatesQuery = z.infer<typeof ListTeamCandidatesQuerySchema>;
+export type TeamCandidatePage = z.infer<typeof TeamCandidatePageSchema>;

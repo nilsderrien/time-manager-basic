@@ -69,6 +69,7 @@ requis...).
 | `PATCH /api/teams/:teamId` | oui | oui | oui | oui | oui | - | 404 pour le manager d'une autre équipe, audit |
 | `DELETE /api/teams/:teamId` | 204 | - | oui | oui | oui | oui | 409 `TEAM_NOT_EMPTY`, audit |
 | `GET /api/teams/:teamId/members` | oui | - | oui | - | oui | - | profils complets ou résumés selon l'appelant |
+| `GET /api/teams/:teamId/candidates` | oui | - | oui | oui | oui | - | employés seuls pour un manager, recherche |
 | `POST /api/teams/:teamId/members` | 201 | oui | oui | oui | oui | oui | une seule équipe, ajouts concurrents, audit |
 | `DELETE /api/teams/:teamId/members/:userId` | 204 | - | oui | oui | oui | - | audit |
 | `PATCH /api/teams/:teamId/manager` | oui | oui | oui | oui | oui | - | transfert des droits, audit |

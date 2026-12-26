@@ -12,6 +12,7 @@ import { DeleteTeamCommand } from "../../src/usecases/commands/delete-team.comma
 import { RemoveTeamMemberCommand } from "../../src/usecases/commands/remove-team-member.command.js";
 import { UpdateTeamCommand } from "../../src/usecases/commands/update-team.command.js";
 import { GetTeamQuery } from "../../src/usecases/queries/get-team.query.js";
+import { ListTeamCandidatesQuery } from "../../src/usecases/queries/list-team-candidates.query.js";
 import { ListTeamMembersQuery } from "../../src/usecases/queries/list-team-members.query.js";
 import { ListTeamsQuery } from "../../src/usecases/queries/list-teams.query.js";
 import { immediateTransactions } from "./memory-sessions.js";
@@ -44,6 +45,7 @@ export function fakeTeamsUseCases(users: UserRepository): TeamsUseCases {
 		updateTeam: new UpdateTeamCommand({ teams, transactions, audit }),
 		deleteTeam: new DeleteTeamCommand({ teams, transactions, audit }),
 		listTeamMembers: new ListTeamMembersQuery({ teams, users }),
+		listTeamCandidates: new ListTeamCandidatesQuery({ teams, users }),
 		addTeamMember: new AddTeamMemberCommand({
 			teams,
 			users,

@@ -12,6 +12,7 @@ import {
 import { type RequestHandler, Router } from "express";
 import {
 	type createTeamsController,
+	ListTeamCandidatesQuerySchema,
 	ListTeamsQuerySchema,
 	PaginationQuerySchema,
 	teamIdParamsSchema,
@@ -331,6 +332,64 @@ export function createTeamsRouter(
 		withId,
 		validateBody(AddTeamMemberSchema),
 		controller.addMember,
+	);
+
+	/**
+	 * @openapi
+	 * /api/teams/{teamId}/candidates:
+	 *   get:
+	 *     tags: [Équipes]
+	 *     summary: Liste les comptes pouvant rejoindre l'équipe
+	 *     description: >-
+	 *       Manager de l'équipe ou admin. Comptes actifs sans équipe (employés
+	 *       uniquement pour un manager), en résumé.
+	 *     security:
+	 *       - bearerAuth: []
+	 *     parameters:
+	 *       - in: path
+	 *         name: teamId
+	 *         required: true
+	 *         schema: { type: integer }
+	 *       - in: query
+	 *         name: search
+	 *         description: Sous-chaîne du prénom, du nom ou de l'email
+	 *         schema: { type: string }
+	 *       - in: query
+	 *         name: page
+	 *         schema: { type: integer, minimum: 1, default: 1 }
+	 *       - in: query
+	 *         name: limit
+	 *         schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+	 *     responses:
+	 *       200:
+	 *         description: Page de comptes
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               type: object
+	 *               properties:
+	 *                 data:
+	 *                   type: array
+	 *                   items:
+	 *                     $ref: '#/components/schemas/UserSummary'
+	 *                 page: { type: integer }
+	 *                 limit: { type: integer }
+	 *                 total: { type: integer }
+	 *       400:
+	 *         description: Paramètres invalides
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 *       403:
+	 *         $ref: '#/components/responses/Forbidden'
+	 *       404:
+	 *         description: Équipe introuvable ou dirigée par un autre manager
+	 */
+	router.get(
+		"/teams/:teamId/candidates",
+		...managersOnly,
+		withId,
+		validateQuery(ListTeamCandidatesQuerySchema),
+		controller.listCandidates,
 	);
 
 	/**

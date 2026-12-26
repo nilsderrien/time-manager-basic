@@ -8,6 +8,7 @@ import {
 	type AddTeamMemberInput,
 	type ChangeTeamManagerInput,
 	type CreateTeamInput,
+	ListTeamCandidatesQuerySchema,
 	ListTeamsQuerySchema,
 	type UpdateTeamInput,
 } from "@time-manager/contracts/teams";
@@ -26,6 +27,7 @@ import type { DeleteTeamCommand } from "../usecases/commands/delete-team.command
 import type { RemoveTeamMemberCommand } from "../usecases/commands/remove-team-member.command.js";
 import type { UpdateTeamCommand } from "../usecases/commands/update-team.command.js";
 import type { GetTeamQuery } from "../usecases/queries/get-team.query.js";
+import type { ListTeamCandidatesQuery } from "../usecases/queries/list-team-candidates.query.js";
 import type { ListTeamMembersQuery } from "../usecases/queries/list-team-members.query.js";
 import type { ListTeamsQuery } from "../usecases/queries/list-teams.query.js";
 import { toTeamDto } from "./dto/organization.dto.js";
@@ -36,7 +38,11 @@ export const teamMemberParamsSchema = z.strictObject({
 	teamId: IdSchema,
 	userId: IdSchema,
 });
-export { ListTeamsQuerySchema, PaginationQuerySchema };
+export {
+	ListTeamCandidatesQuerySchema,
+	ListTeamsQuerySchema,
+	PaginationQuerySchema,
+};
 
 export interface TeamsUseCases {
 	listTeams: ListTeamsQuery;
@@ -45,6 +51,7 @@ export interface TeamsUseCases {
 	updateTeam: UpdateTeamCommand;
 	deleteTeam: DeleteTeamCommand;
 	listTeamMembers: ListTeamMembersQuery;
+	listTeamCandidates: ListTeamCandidatesQuery;
 	addTeamMember: AddTeamMemberCommand;
 	removeTeamMember: RemoveTeamMemberCommand;
 	changeTeamManager: ChangeTeamManagerCommand;
@@ -104,6 +111,15 @@ export function createTeamsController(useCases: TeamsUseCases) {
 		);
 	};
 
+	const listCandidates: RequestHandler = async (request, response) => {
+		const page = await useCases.listTeamCandidates.execute(
+			actor(request),
+			teamId(request),
+			validatedQuery(request, ListTeamCandidatesQuerySchema),
+		);
+		response.json(mapPage(page, toUserSummaryDto));
+	};
+
 	const addMember: RequestHandler = async (request, response) => {
 		const user = await useCases.addTeamMember.execute(
 			actor(request),
@@ -139,6 +155,7 @@ export function createTeamsController(useCases: TeamsUseCases) {
 		update,
 		remove,
 		listMembers,
+		listCandidates,
 		addMember,
 		removeMember,
 		changeManager,
