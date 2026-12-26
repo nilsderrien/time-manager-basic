@@ -61,6 +61,9 @@ export const AUDIT_ACTIONS = {
 	teamMemberAdded: "team.member.added",
 	teamMemberRemoved: "team.member.removed",
 	teamManagerChanged: "team.manager.changed",
+	/** The manager of a team left: an admin has to assign another one. */
+	teamManagerReplacementRequested: "team.manager.replacement_requested",
+	managerReplacementNotificationFailed: "team.manager.notification_failed",
 } as const;
 
 /** Limits of the `audit_logs` columns. */

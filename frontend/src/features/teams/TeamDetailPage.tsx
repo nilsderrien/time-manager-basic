@@ -1,4 +1,4 @@
-import type { Team } from '@time-manager/contracts/database';
+import type { TeamView } from '@time-manager/contracts/teams';
 import type { User } from '@time-manager/contracts/users';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { getTeam } from './teams.api';
 
 export default function TeamDetailPage() {
   const teamId = Number(useParams().teamId);
-  const [data, setData] = useState<{ me: User; team: Team } | null>(null);
+  const [data, setData] = useState<{ me: User; team: TeamView } | null>(null);
   const [manager, setManager] = useState<User | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,7 +23,7 @@ export default function TeamDetailPage() {
       .then(([me, team]) => {
         setData({ me, team });
         // Only an admin may read any manager; others get a 404.
-        if (me.role === 'admin') {
+        if (me.role === 'admin' && !team.needs_manager) {
           getUser(team.id_manager)
             .then(setManager)
             .catch(() => {});
@@ -52,7 +52,12 @@ export default function TeamDetailPage() {
         <dt>Département</dt>
         <dd>n°{team.department_id}</dd>
         <dt>Manager</dt>
-        <dd>{managerLabel(team.id_manager, me, manager ? [manager] : [])}</dd>
+        <dd>
+          {' '}
+          {team.needs_manager
+            ? "À désigner (en attente d'un administrateur)"
+            : managerLabel(team.id_manager, me, manager ? [manager] : [])}
+        </dd>
       </dl>
       {canManageTeam(me, team) ? (
         <Link to={`/teams/${team.id}/edit`}>Modifier l'équipe</Link>

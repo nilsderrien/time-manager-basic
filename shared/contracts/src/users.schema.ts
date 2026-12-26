@@ -24,9 +24,17 @@ const userFields = {
   team_id: z.number().int().positive().nullable(),
 };
 
+// An anonymized account keeps `deleted-<id>@invalid`, which is not a valid
+// address: accepted in responses only, never as an input.
+const accountEmailSchema = z.union([
+  userFields.email,
+  z.string().regex(/^deleted-\d+@invalid$/),
+]);
+
 export const UserSchema = z.object({
   id: z.number().int().positive(),
   ...userFields,
+  email: accountEmailSchema,
   is_active: z.boolean(),
   // True while the user must replace a temporary password (KAN-39).
   must_change_password: z.boolean(),
@@ -66,6 +74,30 @@ export const UpdateMeSchema = z.strictObject({
   phone_number: userFields.phone_number.optional(),
 });
 
+/**
+ * Optional body of `DELETE /api/users/me`: the successor a manager proposes
+ * for each team he leads.
+ */
+export const DeleteMeSchema = z
+  .strictObject({
+    successors: z
+      .array(
+        z.strictObject({
+          team_id: z.number().int().positive(),
+          manager_id: z.number().int().positive(),
+        }),
+      )
+      .max(100)
+      .default([]),
+  })
+  .default({ successors: [] });
+
+/** `GET /api/users/me/handover`: what a leaving manager has to hand over. */
+export const AccountHandoverSchema = z.object({
+  teams: z.array(z.object({ id: z.number().int().positive(), name: z.string() })),
+  candidates: UserListSchema,
+});
+
 /** Query of `GET /api/users`: pagination and filters. */
 export const ListUsersQuerySchema = z.strictObject({
   ...paginationFields,
@@ -91,3 +123,5 @@ export type ListUsersQuery = z.infer<typeof ListUsersQuerySchema>;
 export type UserPage = z.infer<typeof UserPageSchema>;
 export type UpdateUserInput = z.infer<typeof UpdateUserSchema>;
 export type UpdateMeInput = z.infer<typeof UpdateMeSchema>;
+export type DeleteMeInput = z.infer<typeof DeleteMeSchema>;
+export type AccountHandover = z.infer<typeof AccountHandoverSchema>;

@@ -1,4 +1,3 @@
-import { type Team, TeamSchema } from '@time-manager/contracts/database';
 import {
   type AddTeamMemberInput,
   type CreateTeamInput,
@@ -9,43 +8,49 @@ import {
   TeamMemberPageSchema,
   type TeamPage,
   TeamPageSchema,
+  type TeamView,
+  TeamViewSchema,
   type UpdateTeamInput,
 } from '@time-manager/contracts/teams';
 import { api } from '../../lib/api';
 
 export type TeamFilters = Partial<ListTeamsQuery>;
 
+/** Fired on `window` once a team got another manager. */
+export const MANAGER_CHANGED = 'team-manager-changed';
+
 export async function listTeams(filters: TeamFilters = {}): Promise<TeamPage> {
   const { data } = await api.get<unknown>('/teams', { params: filters });
   return TeamPageSchema.parse(data);
 }
 
-export async function getTeam(id: number): Promise<Team> {
+export async function getTeam(id: number): Promise<TeamView> {
   const { data } = await api.get<unknown>(`/teams/${id}`);
-  return TeamSchema.parse(data);
+  return TeamViewSchema.parse(data);
 }
 
-export async function createTeam(input: CreateTeamInput): Promise<Team> {
+export async function createTeam(input: CreateTeamInput): Promise<TeamView> {
   const { data } = await api.post<unknown>('/teams', input);
-  return TeamSchema.parse(data);
+  return TeamViewSchema.parse(data);
 }
 
 export async function updateTeam(
   id: number,
   input: UpdateTeamInput,
-): Promise<Team> {
+): Promise<TeamView> {
   const { data } = await api.patch<unknown>(`/teams/${id}`, input);
-  return TeamSchema.parse(data);
+  return TeamViewSchema.parse(data);
 }
 
 export async function changeTeamManager(
   id: number,
   managerId: number,
-): Promise<Team> {
+): Promise<TeamView> {
   const { data } = await api.patch<unknown>(`/teams/${id}/manager`, {
     id_manager: managerId,
   });
-  return TeamSchema.parse(data);
+  window.dispatchEvent(new Event(MANAGER_CHANGED));
+  return TeamViewSchema.parse(data);
 }
 
 export async function deleteTeam(id: number): Promise<void> {

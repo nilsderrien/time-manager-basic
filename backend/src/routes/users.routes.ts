@@ -8,6 +8,7 @@
  */
 import {
 	CreateUserSchema,
+	DeleteMeSchema,
 	SetUserActiveSchema,
 	UpdateMeSchema,
 	UpdateUserSchema,
@@ -208,18 +209,41 @@ export function createUsersRouter(
 	 *     description: >-
 	 *       RGPD : en une transaction, le nom devient « Utilisateur supprimé »,
 	 *       l'email deleted-<id>@invalid, le téléphone, la photo et le mot de
-	 *       passe sont effacés, les liaisons Microsoft supprimées, les refresh
-	 *       tokens révoqués et le compte désactivé. Les pointages, congés et
-	 *       justificatifs sont conservés. Action auditée.
+	 *       passe sont effacés, le compte quitte son équipe, les liaisons
+	 *       Microsoft sont supprimées, les refresh tokens révoqués et le compte
+	 *       désactivé. Les pointages, congés et justificatifs sont conservés.
+	 *       Celui qui dirige des équipes propose un remplaçant pour chacune (voir
+	 *       GET /api/users/me/handover), qu'un admin valide ensuite ; les
+	 *       admins sont prévenus. Action auditée.
 	 *     security:
 	 *       - bearerAuth: []
+	 *     requestBody:
+	 *       required: false
+	 *       content:
+	 *         application/json:
+	 *           schema:
+	 *             type: object
+	 *             additionalProperties: false
+	 *             properties:
+	 *               successors:
+	 *                 type: array
+	 *                 items:
+	 *                   type: object
+	 *                   required: [team_id, manager_id]
+	 *                   properties:
+	 *                     team_id: { type: integer }
+	 *                     manager_id: { type: integer }
 	 *     responses:
 	 *       204:
 	 *         description: Compte anonymisé
+	 *       400:
+	 *         description: Corps ou remplaçant invalide (INVALID_SUCCESSOR)
 	 *       401:
 	 *         $ref: '#/components/responses/Unauthorized'
 	 *       409:
-	 *         description: Dernier administrateur actif (code LAST_ADMIN)
+	 *         description: >-
+	 *           Dernier administrateur actif (LAST_ADMIN) ou remplaçant manquant
+	 *           (SUCCESSOR_REQUIRED)
 	 */
 	router.get("/users/me", requireAuth, controller.getMe);
 	router.patch(
@@ -228,7 +252,49 @@ export function createUsersRouter(
 		validateBody(UpdateMeSchema),
 		controller.updateMe,
 	);
-	router.delete("/users/me", requireAuth, controller.deleteMe);
+	router.delete(
+		"/users/me",
+		requireAuth,
+		validateBody(DeleteMeSchema),
+		controller.deleteMe,
+	);
+
+	/**
+	 * @openapi
+	 * /api/users/me/handover:
+	 *   get:
+	 *     tags: [Utilisateurs]
+	 *     summary: Ce qu'il faut transmettre avant de supprimer son compte
+	 *     description: >-
+	 *       Équipes dirigées par l'utilisateur connecté et autres managers
+	 *       actifs pouvant les reprendre (listes vides s'il n'en dirige aucune).
+	 *     security:
+	 *       - bearerAuth: []
+	 *     responses:
+	 *       200:
+	 *         description: Équipes et remplaçants possibles
+	 *         content:
+	 *           application/json:
+	 *             schema:
+	 *               type: object
+	 *               properties:
+	 *                 teams:
+	 *                   type: array
+	 *                   items:
+	 *                     type: object
+	 *                     properties:
+	 *                       id: { type: integer }
+	 *                       name: { type: string }
+	 *                 candidates:
+	 *                   type: array
+	 *                   items:
+	 *                     $ref: '#/components/schemas/UserSummary'
+	 *       401:
+	 *         $ref: '#/components/responses/Unauthorized'
+	 *       403:
+	 *         $ref: '#/components/responses/Forbidden'
+	 */
+	router.get("/users/me/handover", requireAuth, controller.getHandover);
 
 	/**
 	 * @openapi

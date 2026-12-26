@@ -1,4 +1,4 @@
-import type { Team } from '@time-manager/contracts/database';
+import type { TeamView } from '@time-manager/contracts/teams';
 import type { User } from '@time-manager/contracts/users';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -7,12 +7,13 @@ import { getMe } from '../users/users.api';
 import { managerLabel, useManagers } from './managers';
 import { canAdministerTeams, canManageTeam } from './permissions';
 import { listTeams } from './teams.api';
+import VacantTeams from './VacantTeams';
 
 const PAGE_SIZE = 20;
 
 export default function TeamsPage() {
   const [me, setMe] = useState<User | null>(null);
-  const [teams, setTeams] = useState<Team[]>([]);
+  const [teams, setTeams] = useState<TeamView[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [departmentInput, setDepartmentInput] = useState('');
@@ -82,7 +83,10 @@ export default function TeamsPage() {
     <main>
       <h1>{me.role === 'employee' ? 'Mon équipe' : 'Équipes'}</h1>
       {canAdministerTeams(me) ? (
-        <Link to="/teams/new">Créer une équipe</Link>
+        <>
+          <Link to="/teams/new">Créer une équipe</Link>
+          <VacantTeams managers={managers} onChanged={load} />
+        </>
       ) : null}
       {me.role !== 'employee' ? (
         <search>
@@ -157,7 +161,11 @@ export default function TeamsPage() {
                 <td>{team.name}</td>
                 <td>{team.description ?? '—'}</td>
                 <td>n°{team.department_id}</td>
-                <td>{managerLabel(team.id_manager, me, managers)}</td>
+                <td>
+                  {team.needs_manager
+                    ? 'À désigner'
+                    : managerLabel(team.id_manager, me, managers)}
+                </td>
                 <td>
                   <Link to={`/teams/${team.id}`}>Voir</Link>{' '}
                   {canManageTeam(me, team) ? (

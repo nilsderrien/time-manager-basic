@@ -1,6 +1,6 @@
-import type { Team } from '@time-manager/contracts/database';
 import {
   CreateTeamSchema,
+  type TeamView,
   UpdateTeamSchema,
 } from '@time-manager/contracts/teams';
 import type { User } from '@time-manager/contracts/users';
@@ -31,7 +31,7 @@ export default function TeamFormPage() {
   const id = teamId ? Number(teamId) : null;
   const navigate = useNavigate();
   const [me, setMe] = useState<User | null>(null);
-  const [team, setTeam] = useState<Team | null>(null);
+  const [team, setTeam] = useState<TeamView | null>(null);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -51,7 +51,12 @@ export default function TeamFormPage() {
                 name: loaded.name,
                 description: loaded.description ?? '',
                 department_id: String(loaded.department_id),
-                id_manager: String(loaded.id_manager),
+                // A vacant team starts on the proposed successor, if any.
+                id_manager: String(
+                  loaded.needs_manager
+                    ? (loaded.proposed_manager_id ?? '')
+                    : loaded.id_manager,
+                ),
               }
             : EMPTY,
         );
@@ -152,7 +157,9 @@ export default function TeamFormPage() {
       <select required value={form.id_manager} onChange={set('id_manager')}>
         <option value="">Choisir…</option>
         {/* The current manager may be deactivated, hence not listed. */}
-        {team && !managers.some((m) => m.id === team.id_manager) ? (
+        {team &&
+        !team.needs_manager &&
+        !managers.some((m) => m.id === team.id_manager) ? (
           <option value={team.id_manager}>
             {managerLabel(team.id_manager, me, managers)}
           </option>
@@ -213,11 +220,23 @@ export default function TeamFormPage() {
         <>
           <section>
             <h2>Changer le manager</h2>
+            {team.needs_manager ? (
+              <p>
+                Le manager de cette équipe est parti.
+                {team.proposed_manager_id
+                  ? ' Le remplaçant qu’il propose est présélectionné.'
+                  : ''}
+              </p>
+            ) : null}
             <form onSubmit={onChangeManager}>
               {managerSelect}
               <button
                 type="submit"
-                disabled={saving || Number(form.id_manager) === team.id_manager}
+                disabled={
+                  saving ||
+                  !form.id_manager ||
+                  Number(form.id_manager) === team.id_manager
+                }
               >
                 Changer le manager
               </button>

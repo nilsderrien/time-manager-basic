@@ -24,6 +24,8 @@ export class Team extends Model<
 	declare description: CreationOptional<string | null>;
 	declare id_manager: number;
 	declare department_id: number;
+	/** Successor proposed by a manager who left, waiting for an admin. */
+	declare proposed_manager_id: CreationOptional<number | null>;
 	declare created_at: CreationOptional<Date>;
 	declare updated_at: CreationOptional<Date>;
 
@@ -42,6 +44,7 @@ Team.init(
 		description: { type: DataTypes.TEXT, allowNull: true },
 		id_manager: { type: DataTypes.INTEGER, allowNull: false },
 		department_id: { type: DataTypes.INTEGER, allowNull: false },
+		proposed_manager_id: { type: DataTypes.INTEGER, allowNull: true },
 		created_at: DataTypes.DATE,
 		updated_at: DataTypes.DATE,
 	},

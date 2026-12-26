@@ -16,6 +16,15 @@ import type { TransactionOptions } from "../../../domain/transaction.js";
 import { Team, User } from "../models/index.js";
 import { toSequelizeTransaction } from "../transaction-manager.js";
 
+/** The manager columns that tell whether a team needs a new one. */
+const MANAGER_STATUS = {
+	model: User,
+	as: "manager",
+	attributes: ["role", "is_active"],
+	required: true,
+};
+
+/** Maps a team loaded with MANAGER_STATUS. */
 function toTeamRecord(team: Team): TeamRecord {
 	return {
 		id: team.id,
@@ -23,6 +32,8 @@ function toTeamRecord(team: Team): TeamRecord {
 		description: team.description,
 		department_id: team.department_id,
 		id_manager: team.id_manager,
+		proposed_manager_id: team.proposed_manager_id,
+		needs_manager: !team.manager?.is_active || team.manager.role !== "manager",
 		created_at: team.created_at,
 		updated_at: team.updated_at,
 	};
@@ -49,16 +60,35 @@ export class SequelizeTeamRepository implements TeamRepository {
 			conditions.push({ id_manager: filter.managerId });
 		}
 
+		const vacant = {
+			[Op.or]: [{ is_active: false }, { role: { [Op.ne]: "manager" } }],
+		};
 		const { rows, count } = await Team.findAndCountAll({
 			where: { [Op.and]: conditions },
+			include: [
+				filter.needsManager === undefined
+					? MANAGER_STATUS
+					: {
+							...MANAGER_STATUS,
+							where: filter.needsManager
+								? vacant
+								: { is_active: true, role: "manager" },
+						},
+			],
 			order: [["id", "ASC"]],
 			...toLimitOffset(page),
 		});
 		return { rows: rows.map(toTeamRecord), total: count };
 	}
 
-	async findRecordById(id: number): Promise<TeamRecord | null> {
-		const team = await Team.findByPk(id);
+	async findRecordById(
+		id: number,
+		options: TransactionOptions = {},
+	): Promise<TeamRecord | null> {
+		const team = await Team.findByPk(id, {
+			include: [MANAGER_STATUS],
+			...inTransactionOf(options),
+		});
 		return team ? toTeamRecord(team) : null;
 	}
 
@@ -67,6 +97,10 @@ export class SequelizeTeamRepository implements TeamRepository {
 		options: TransactionOptions = {},
 	): Promise<TeamRecord> {
 		const team = await Team.create(input, inTransactionOf(options));
+		await team.reload({
+			include: [MANAGER_STATUS],
+			...inTransactionOf(options),
+		});
 		return toTeamRecord(team);
 	}
 
@@ -78,7 +112,17 @@ export class SequelizeTeamRepository implements TeamRepository {
 		const team = await Team.findByPk(id, inTransactionOf(options));
 		if (!team) return null;
 		await team.update(patch, inTransactionOf(options));
-		return toTeamRecord(team);
+		return this.findRecordById(id, options);
+	}
+
+	async clearProposals(
+		userId: number,
+		options: TransactionOptions = {},
+	): Promise<void> {
+		await Team.update(
+			{ proposed_manager_id: null },
+			{ where: { proposed_manager_id: userId }, ...inTransactionOf(options) },
+		);
 	}
 
 	async deleteRecord(

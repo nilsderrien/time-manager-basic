@@ -14,6 +14,7 @@ import { createAuditLogs } from "./202612140005-create-audit-logs.js";
 import { fixSchemaGaps } from "./202612140006-fix-schema-gaps.js";
 import { addForeignKeyIndexes } from "./202612140007-add-foreign-key-indexes.js";
 import { addRefreshTokenFamilies } from "./202612140008-add-refresh-token-families.js";
+import { addTeamManagerHandover } from "./202612260001-add-team-manager-handover.js";
 
 export const migrations: Migration[] = [
 	createEnumsAndOrganization,
@@ -24,4 +25,5 @@ export const migrations: Migration[] = [
 	fixSchemaGaps,
 	addForeignKeyIndexes,
 	addRefreshTokenFamilies,
+	addTeamManagerHandover,
 ];

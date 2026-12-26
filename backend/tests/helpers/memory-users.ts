@@ -103,6 +103,7 @@ export function memoryUserRepository(
 				phone_number: null,
 				profile_picture: null,
 				is_active: false,
+				team_id: null,
 			};
 			passwordHashes.delete(id);
 		},

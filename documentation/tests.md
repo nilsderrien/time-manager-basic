@@ -73,6 +73,8 @@ requis...).
 | `POST /api/teams/:teamId/members` | 201 | oui | oui | oui | oui | oui | une seule équipe, ajouts concurrents, audit |
 | `DELETE /api/teams/:teamId/members/:userId` | 204 | - | oui | oui | oui | - | audit |
 | `PATCH /api/teams/:teamId/manager` | oui | oui | oui | oui | oui | - | transfert des droits, audit |
+| `GET /api/users/me/handover` | oui | - | - | - | - | - | listes vides pour qui ne dirige aucune équipe |
+| `DELETE /api/users/me` | 204 | oui | oui | - | - | oui | 409 `LAST_ADMIN` et `SUCCESSOR_REQUIRED`, sortie d'équipe, admins prévenus, validation par l'admin |
 | `GET /api/health` | oui | - | - | - | - | - | ne dépend pas de la base |
 | `GET /api/health/db` | oui | - | - | - | - | - | 503 si la base est injoignable |
 | `GET /api/docs` | oui | - | - | - | - | - | le Swagger documente toutes les routes servies |

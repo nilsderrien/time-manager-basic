@@ -29,7 +29,7 @@ import { UpdateUserCommand } from "../../src/usecases/commands/update-user.comma
 import { AuthenticateAccessTokenQuery } from "../../src/usecases/queries/authenticate-access-token.query.js";
 import { GetUserQuery } from "../../src/usecases/queries/get-user.query.js";
 import { ListUsersQuery } from "../../src/usecases/queries/list-users.query.js";
-import { fakeTeamsUseCases } from "./fake-teams.js";
+import { fakeAccountDeletion, fakeTeamsUseCases } from "./fake-teams.js";
 import { memoryOAuthAccountRepository } from "./memory-oauth-accounts.js";
 import { memoryResetTokenRepository } from "./memory-reset-tokens.js";
 import {
@@ -202,12 +202,14 @@ export function createFakeDependencies(
 			}),
 			deleteOwnAccount: new DeleteOwnAccountCommand({
 				users,
+				...fakeAccountDeletion(users),
 				oauthAccounts: memoryOAuthAccountRepository(),
 				refreshTokens,
 				transactions: immediateTransactions,
 				clock: time.clock,
 				audit: { record: async () => {} },
 			}),
+			getAccountHandover: fakeAccountDeletion(users).handover,
 			deactivateUser: new DeactivateUserCommand({
 				users,
 				refreshTokens,

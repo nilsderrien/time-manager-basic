@@ -10,7 +10,7 @@ import {
 	LoginResponseSchema,
 	SessionResponseSchema,
 	SessionUserSchema,
-	TeamSchema,
+	TeamViewSchema,
 	UserSchema,
 	UserSummarySchema,
 } from "@time-manager/contracts";
@@ -98,12 +98,14 @@ describe("output DTO mappers", () => {
 			description: null,
 			department_id: 1,
 			id_manager: 2,
+			proposed_manager_id: null,
+			needs_manager: false,
 			created_at: created,
 			updated_at: updated,
 		});
 
 		assert.equal(DepartmentSchema.strict().safeParse(department).success, true);
-		assert.equal(TeamSchema.strict().safeParse(team).success, true);
+		assert.equal(TeamViewSchema.strict().safeParse(team).success, true);
 		assert.equal(team.updated_at, "2026-01-06T10:30:00.000Z");
 	});
 

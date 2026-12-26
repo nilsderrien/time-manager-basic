@@ -77,8 +77,9 @@ export interface UserRepository {
 
 	/**
 	 * GDPR erasure of the personal data of an account: name, email, phone,
-	 * picture and password hash are replaced or cleared and the account is
-	 * deactivated. The row (and the time entries pointing to it) is kept.
+	 * picture and password hash are replaced or cleared, the account leaves its
+	 * team and is deactivated. The row (and the time entries pointing to it) is
+	 * kept.
 	 */
 	anonymizeRecord(id: number, options?: TransactionOptions): Promise<void>;
 

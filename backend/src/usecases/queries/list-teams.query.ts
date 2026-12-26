@@ -35,6 +35,9 @@ export class ListTeamsQuery {
 					departmentId: input.departmentId,
 				}),
 				...(input.managerId !== undefined && { managerId: input.managerId }),
+				...(input.needsManager !== undefined && {
+					needsManager: input.needsManager,
+				}),
 			},
 			page,
 		);

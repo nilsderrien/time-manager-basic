@@ -21,6 +21,7 @@ export const TeamSchema = z.object({
   description: z.string().nullable(),
   department_id: idSchema,
   id_manager: idSchema,
+  proposed_manager_id: idSchema.nullable(),
   created_at: timestampSchema,
   updated_at: timestampSchema,
 });

@@ -29,6 +29,9 @@ export interface TeamRepository {
 		options?: TransactionOptions,
 	): Promise<TeamRecord | null>;
 
+	/** Forgets the proposals naming this user as a successor. */
+	clearProposals(userId: number, options?: TransactionOptions): Promise<void>;
+
 	deleteRecord(id: number, options?: TransactionOptions): Promise<void>;
 
 	/**
@@ -64,6 +67,8 @@ export interface TeamListFilter {
 	scopeTeamIds: number[] | null;
 	departmentId?: number;
 	managerId?: number;
+	/** Teams whose manager is no longer an active manager (true), or is. */
+	needsManager?: boolean;
 }
 
 export type NewTeamRecord = Pick<
@@ -72,5 +77,8 @@ export type NewTeamRecord = Pick<
 >;
 
 export type TeamRecordPatch = Partial<
-	Pick<TeamRecord, "name" | "description" | "id_manager">
+	Pick<
+		TeamRecord,
+		"name" | "description" | "id_manager" | "proposed_manager_id"
+	>
 >;

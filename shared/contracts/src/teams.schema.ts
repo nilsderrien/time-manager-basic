@@ -42,9 +42,19 @@ export const ListTeamsQuerySchema = z.strictObject({
 	...paginationFields,
 	departmentId: IdSchema.optional(),
 	managerId: IdSchema.optional(),
+	needsManager: z
+	  .enum(['true', 'false'])
+	  .transform((value) => value === 'true')
+	  .optional(),
 });
 
-export const TeamPageSchema = paginatedResponseSchema(TeamSchema);
+/** A team as returned by the API. */
+export const TeamViewSchema = TeamSchema.extend({
+	// True when `id_manager` is no longer an active manager.
+	needs_manager: z.boolean(),
+});
+
+export const TeamPageSchema = paginatedResponseSchema(TeamViewSchema);
 
 /** Query of `GET /api/teams/:teamId/candidates`. */
 export const ListTeamCandidatesQuerySchema = z.strictObject({
@@ -69,6 +79,7 @@ export type ChangeTeamManagerInput = z.infer<typeof ChangeTeamManagerSchema>;
 export type AddTeamMemberInput = z.infer<typeof AddTeamMemberSchema>;
 export type ListTeamsQuery = z.infer<typeof ListTeamsQuerySchema>;
 export type TeamPage = z.infer<typeof TeamPageSchema>;
+export type TeamView = z.infer<typeof TeamViewSchema>;
 export type TeamMemberPage = z.infer<typeof TeamMemberPageSchema>;
 export type ListTeamCandidatesQuery = z.infer<typeof ListTeamCandidatesQuerySchema>;
 export type TeamCandidatePage = z.infer<typeof TeamCandidatePageSchema>;

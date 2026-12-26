@@ -37,7 +37,8 @@ export class ChangeTeamManagerCommand {
 		return transactions.run(async (transaction) => {
 			const updated = await teams.updateRecord(
 				teamId,
-				{ id_manager: managerId },
+				// Assigning a manager settles any pending proposal.
+				{ id_manager: managerId, proposed_manager_id: null },
 				{ transaction },
 			);
 			if (!updated) throw new NotFoundError(TEAM_NOT_FOUND);
@@ -51,6 +52,9 @@ export class ChangeTeamManagerCommand {
 					targetId: teamId,
 					changes: {
 						id_manager: { from: current.id_manager, to: managerId },
+						...(current.proposed_manager_id !== null && {
+							proposed_manager_id: current.proposed_manager_id,
+						}),
 					},
 				},
 				{ transaction },

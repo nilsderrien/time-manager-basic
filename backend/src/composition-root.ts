@@ -16,9 +16,11 @@ import type { RefreshCookieConfig } from "./controllers/refresh-cookie.js";
 import type { TeamsUseCases } from "./controllers/teams.controller.js";
 import type { UsersUseCases } from "./controllers/users.controller.js";
 import { systemClock } from "./domain/services/clock.js";
+import type { ManagerReplacementNotifier } from "./domain/services/manager-replacement-notifier.js";
 import type { MicrosoftIdentityProvider } from "./domain/services/microsoft-identity-provider.js";
 import type { PasswordResetNotifier } from "./domain/services/password-reset-notifier.js";
 import type { TemporaryPasswordNotifier } from "./domain/services/temporary-password-notifier.js";
+import { LoggingManagerReplacementNotifier } from "./infrastructure/notifications/logging-manager-replacement-notifier.js";
 import { LoggingPasswordResetNotifier } from "./infrastructure/notifications/logging-password-reset-notifier.js";
 import { LoggingTemporaryPasswordNotifier } from "./infrastructure/notifications/logging-temporary-password-notifier.js";
 import { OpenIdMicrosoftIdentityProvider } from "./infrastructure/oauth/openid-microsoft-identity-provider.js";
@@ -57,6 +59,7 @@ import { UpdateOwnProfileCommand } from "./usecases/commands/update-own-profile.
 import { UpdateTeamCommand } from "./usecases/commands/update-team.command.js";
 import { UpdateUserCommand } from "./usecases/commands/update-user.command.js";
 import { AuthenticateAccessTokenQuery } from "./usecases/queries/authenticate-access-token.query.js";
+import { GetAccountHandoverQuery } from "./usecases/queries/get-account-handover.query.js";
 import { GetTeamQuery } from "./usecases/queries/get-team.query.js";
 import { GetUserQuery } from "./usecases/queries/get-user.query.js";
 import { ListTeamCandidatesQuery } from "./usecases/queries/list-team-candidates.query.js";
@@ -119,6 +122,11 @@ export interface CreateDependenciesOptions {
 	 * logging placeholder; the tests pass an in-memory one to read them.
 	 */
 	temporaryPasswordNotifier?: TemporaryPasswordNotifier;
+	/**
+	 * Warns the admins that teams lost their manager. Defaults to the logging
+	 * placeholder; the tests pass an in-memory one.
+	 */
+	managerReplacementNotifier?: ManagerReplacementNotifier;
 }
 
 /** Wires the production adapters into the use cases. */
@@ -129,6 +137,10 @@ export function createDependencies(
 	const session = loadSessionConfig();
 	const users = new SequelizeUserRepository();
 	const teams = new SequelizeTeamRepository();
+	const getAccountHandover = new GetAccountHandoverQuery({ teams, users });
+	const managerReplacementNotifier =
+		options.managerReplacementNotifier ??
+		new LoggingManagerReplacementNotifier(logger);
 	const tokens = createJwtTokenIssuer(
 		() => getJwtSecret(),
 		session.accessTokenTtlSeconds,
@@ -268,12 +280,16 @@ export function createDependencies(
 			}),
 			deleteOwnAccount: new DeleteOwnAccountCommand({
 				users,
+				teams,
+				handover: getAccountHandover,
 				oauthAccounts,
 				refreshTokens,
+				notifier: managerReplacementNotifier,
 				transactions,
 				clock: systemClock,
 				audit,
 			}),
+			getAccountHandover,
 			deactivateUser: new DeactivateUserCommand({
 				users,
 				refreshTokens,

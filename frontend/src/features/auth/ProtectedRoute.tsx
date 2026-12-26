@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from 'react-router-dom';
+import VacantTeamsNotice from '../teams/VacantTeamsNotice';
 import { getRole, getToken, type Role } from './session';
 
 export default function ProtectedRoute({ roles }: { roles?: Role[] }) {
@@ -6,5 +7,10 @@ export default function ProtectedRoute({ roles }: { roles?: Role[] }) {
   if (!getToken()) return <Navigate to="/login" replace />;
   if (roles && (!role || !roles.includes(role)))
     return <Navigate to="/" replace />;
-  return <Outlet />;
+  return (
+    <>
+      {role === 'admin' ? <VacantTeamsNotice /> : null}
+      <Outlet />
+    </>
+  );
 }

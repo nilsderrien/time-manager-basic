@@ -58,6 +58,10 @@ export function createTeamsRouter(
 	 *       - in: query
 	 *         name: managerId
 	 *         schema: { type: integer }
+	 *       - in: query
+	 *         name: needsManager
+	 *         description: Équipes dont le manager n'est plus un manager actif
+	 *         schema: { type: boolean }
 	 *     responses:
 	 *       200:
 	 *         description: Page d'équipes
